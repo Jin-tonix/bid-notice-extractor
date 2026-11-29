@@ -1,5 +1,6 @@
 # 서로 다른 사이트의 URL 로 같은 파이프라인을 끝까지 돌려 URL별 결과를 표로 낸다. 접근 제한은 우회하지 않는다.
 import json
+import os
 import sys
 import time
 from collections import Counter
@@ -14,7 +15,7 @@ def check(url: str) -> dict:
     t0 = time.time()
     row: dict = {"url": url.split("&utm_")[0].split("?utm_")[0]}
     try:
-        r = run_pipeline(url, "C", max_llm_chunks=40, time_budget_s=400, llm_batch=True)  # 큰 공고는 처리량·시간 상한을 둔다
+        r = run_pipeline(url, "C", max_llm_chunks=40, time_budget_s=float(os.environ.get("CHECK_BUDGET_S", "400")), llm_batch=True)  # 큰 공고는 처리량·시간 상한을 둔다
     except CollectionError as e:
         row.update(collected=False, failed_stage="/".join(f"{i.stage}:{i.kind}" for i in e.issues),
                    reason="; ".join(i.message for i in e.issues))
@@ -46,6 +47,9 @@ def check(url: str) -> dict:
 if __name__ == "__main__":
     load_dotenv(".env")
     out = [check(u) for u in sys.argv[1:]]
-    Path("data/results/site_check.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    path = Path("data/results/site_check.json")
+    old = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    keep = [r for r in old if r["url"] not in {o["url"] for o in out}]  # 이번에 다시 점검한 URL 만 교체하고 나머지는 유지한다
+    path.write_text(json.dumps(keep + out, ensure_ascii=False, indent=1), encoding="utf-8")
     for row in out:
         print(json.dumps(row, ensure_ascii=False, indent=1))

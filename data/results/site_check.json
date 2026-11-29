@@ -3,11 +3,11 @@
   "url": "https://ebid.kwater.or.kr/wq/index.do?tndrPbanno=B5202603390&view=%2Fbidpblanc%2Fbidpblancsttus%2FBIDBD32000002.xml&w2xPath=%2Fui%2Findex.xml",
   "collected": true,
   "adapter": "generic",
-  "title": "대표&공동&분담업체 인증여부 (공동 및 분담일 경우) 업체의 승인상태가 확인상태 이어야 가격서를 제출할 수 있습니다.",
-  "notice_no": "",
+  "title": "(재공고)2026년 양구군 노후상수관망 정비사업 누수탐사용역",
+  "notice_no": "B5202603390",
   "agency": "",
   "posted": "2026-09-22",
-  "deadline": null,
+  "deadline": "2026-09-22 16:00",
   "links_found": 0,
   "downloaded": 1,
   "file_types": {
@@ -18,18 +18,13 @@
    "fetch/no_attachments_found: https://ebid.kwater.or.kr/wq/index.do?tn 첨부파일 링크를 찾지 못했습니다",
    "parse/page_body_used: https://ebid.kwater.or.kr/wq/index.do?tn 첨부에서 읽은 내용이 없어 공고 페이지 본문을 분석했습니다"
   ],
-  "qualifications": 1,
+  "qualifications": 0,
   "documents": 7,
   "other_conditions": 0,
   "verified": 3,
-  "items_total": 8,
-  "position_kept": 8,
+  "items_total": 7,
+  "position_kept": 7,
   "sample": [
-   {
-    "item": "대표&공동&분담업체 인증여부",
-    "status": "required",
-    "quote": "업체의 승인상태가 확인상태 이어야 가격서를 제출할 수 있습니다"
-   },
    {
     "doc": "인감증명서",
     "stage": "bid_submission",
@@ -41,7 +36,7 @@
     "quote": "2.사용인감계"
    }
   ],
-  "seconds": 13.4
+  "seconds": 12.7
  },
  {
   "url": "https://touraz.kr/publicTenderList/publicTenderView?bbsSeq=666712&tabMode=ktoip",
@@ -60,10 +55,10 @@
   },
   "chunks": 23,
   "issues": [],
-  "qualifications": 8,
-  "documents": 6,
-  "other_conditions": 11,
-  "verified": 19,
+  "qualifications": 7,
+  "documents": 8,
+  "other_conditions": 10,
+  "verified": 21,
   "items_total": 25,
   "position_kept": 25,
   "sample": [
@@ -78,17 +73,17 @@
     "quote": "국가계약법 제27조 및 동시행령 제76조에 해당되지 않는 업체"
    },
    {
-    "doc": "적격심사신청서",
-    "stage": "awardee_only",
-    "quote": "적격심사신청서 1부"
+    "doc": "중소기업, 소기업, 소상공인 확인서",
+    "stage": "bid_submission",
+    "quote": "<중소기업, 소기업, 소상공인 확인서>는 중소기업공공구매 종합정보망(http://www.smpp.go.kr)"
    },
    {
-    "doc": "적격심사 자기평가 및 심사표",
-    "stage": "awardee_only",
-    "quote": "적격심사 자기평가 및 심사표 1부 및 항목별 평점 세부내역 1부"
+    "doc": "직접생산확인증명서",
+    "stage": "bid_submission",
+    "quote": "‘직접생산확인증명서’보유 업체로 계약체결일까지 홍보물품 제작 업무를 원활히 수행할 수 있는 업체여야 함"
    }
   ],
-  "seconds": 24.7
+  "seconds": 25.7
  },
  {
   "url": "https://www.krihs.re.kr/board.es?act=view&bid=0012&list_no=398694&mid=a10602000000",
@@ -116,7 +111,7 @@
   "items_total": 0,
   "position_kept": 0,
   "sample": [],
-  "seconds": 461.0
+  "seconds": 468.6
  },
  {
   "url": "https://centralbid.co.kr/service/bids/detail/60883?return_url=%2Fservice%2Fbids",
@@ -130,7 +125,7 @@
   "adapter": "generic",
   "title": "뉴스저작물 통합이용시스템 이용 및 스크랩 대행 용역(긴급)",
   "notice_no": "R26BK01851014",
-  "agency": "발주기관 한국주택금융공사",
+  "agency": "한국주택금융공사",
   "posted": null,
   "deadline": null,
   "links_found": 3,
@@ -141,34 +136,34 @@
   },
   "chunks": 42,
   "issues": [],
-  "qualifications": 11,
-  "documents": 33,
-  "other_conditions": 38,
-  "verified": 71,
-  "items_total": 82,
-  "position_kept": 82,
+  "qualifications": 2,
+  "documents": 17,
+  "other_conditions": 33,
+  "verified": 43,
+  "items_total": 52,
+  "position_kept": 52,
   "sample": [
    {
-    "item": "입찰참가자격 요건 충족 업체",
+    "item": "뉴스저작물 판매 위탁 공식 유통대행사 지정",
     "status": "required",
-    "quote": "「국가를 당사자로 하는 계약에 관한 법률 시행령」 제12조 및 동법 시행규칙 제14조의 규정에 의한 입찰참가"
+    "quote": "자격여부 한국언론진흥재단의 ‘뉴스저작물 판매 위탁 공식 유통대행사’ 지정여부"
    },
    {
-    "item": "부정당업자 제한 미적용 업체",
+    "item": "조세포탈 등 유죄판결 비대상자",
     "status": "required",
-    "quote": "「국가를 당사자로 하는 계약에 관한 법률」 제27조에 따른 부정당업자로 입찰참가 자격제한을 받지 않은 업체"
+    "quote": "당사는 「국가계약법」제27조의5제1항에 따른 조세포탈 등을 한 자가 아님을 서약합니다."
    },
    {
-    "doc": "청렴계약 이행 서약서",
+    "doc": "근로조건 이행확약서[별지 제9호 서식]",
     "stage": "bid_submission",
-    "quote": "3 청렴계약 이행 서약서 1부 ㆍ 별지 제3호 서식"
+    "quote": "입찰자는 「공공부문 도급 노동자 보호지침」에 따라 ‘근로조건 이행확약서[별지 제9호 서식]’를 입찰 시 제출"
    },
    {
-    "doc": "조세포탈 등 유죄판결 비대상자 서약서",
-    "stage": "bid_submission",
-    "quote": "4 조세포탈 등 유죄판결 비대상자 서약서 1부 ㆍ 별지 제4호 서식"
+    "doc": "최종 가격산출내역서",
+    "stage": "awardee_only",
+    "quote": "계약상대자는 협상 결과를 반영한 최종 가격산출내역서를 계약체결 시 제출해야 함"
    }
   ],
-  "seconds": 229.4
+  "seconds": 180.4
  }
 ]
