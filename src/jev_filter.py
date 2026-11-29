@@ -10,7 +10,7 @@ from src.schemas import Chunk
 QUESTION = ("Does this chunk contain an explicit participation qualification or a required "
             "submission document for this tender?")
 DEFAULT_BASE = "https://ai-gateway.vercel.sh/v1"
-DEFAULT_MODEL = "liquid/d1.2"  # 무료 구간에서 동작하는 경량 판단 모델. 유료 크레딧이 있으면 typesafe-ai/jev
+DEFAULT_MODEL = "perplexity/pplx-decider-flash-v1.3"  # 무료 구간 판단 모델 13개 비교에서 재현율 1.0, 가장 적게 남김(filter_model_bench.json)
 MAX_INSTRUCTIONS = 2000
 
 
