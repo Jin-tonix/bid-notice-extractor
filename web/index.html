@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>BidLens 결과</title>
+<meta name="description" content="AI 입찰공고 분석기 BidLens의 저장된 실행 결과">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">본문으로 건너뛰기</a>
+<header class="wrap head">
+  <h1>BidLens</h1>
+  <p class="sub">AI 입찰공고 분석기</p>
+</header>
+
+<main class="wrap" id="main">
+  <p id="loading" role="status">불러오는 중…</p>
+  <section id="empty" hidden>
+    <p class="empty">결과 데이터가 아직 없습니다</p>
+  </section>
+
+  <div id="result" hidden>
+    <article id="notice" class="card notice" aria-label="공고 정보"></article>
+    <div id="banner" class="banner" role="note" hidden></div>
+    <section id="metrics" class="metrics" aria-label="핵심 지표"></section>
+
+    <div class="tabs" role="tablist" aria-label="분석 결과">
+      <button role="tab" id="tab-qual" aria-controls="panel-qual" aria-selected="true">참여자격</button>
+      <button role="tab" id="tab-docs" aria-controls="panel-docs" aria-selected="false" tabindex="-1">제출서류</button>
+      <button role="tab" id="tab-exp" aria-controls="panel-exp" aria-selected="false" tabindex="-1">실험 비교</button>
+      <button role="tab" id="tab-notes" aria-controls="panel-notes" aria-selected="false" tabindex="-1">방법·한계</button>
+    </div>
+
+    <div role="tabpanel" id="panel-qual" aria-labelledby="tab-qual" tabindex="0"></div>
+    <div role="tabpanel" id="panel-docs" aria-labelledby="tab-docs" tabindex="0" hidden></div>
+    <div role="tabpanel" id="panel-exp" aria-labelledby="tab-exp" tabindex="0" hidden></div>
+    <div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" tabindex="0" hidden>
+      <div id="notes-body"></div>
+      <h3>파이프라인</h3>
+      <ol class="pipe" aria-label="처리 단계"></ol>
+    </div>
+  </div>
+</main>
+
+<footer class="wrap foot">
+  <p>결과는 저장된 실제 실행 결과이며 이 페이지는 분석을 실행하지 않습니다.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

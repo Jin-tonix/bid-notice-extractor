@@ -25,6 +25,9 @@ and do not treat the mere existence of an attachment as a submission requirement
 - If an excerpt contains no requirement, return empty lists."""
 
 
+MAX_OUTPUT_TOKENS = 4096  # 추론형 모델이 끝없이 생성하는 것을 막는다(무료 nemotron이 한 chunk에 45k 토큰/771초를 쓴 적이 있다)
+
+
 class LLMStats(BaseModel):
     calls: int = 0
     prompt_tokens: int = 0
@@ -65,10 +68,10 @@ def _chat(messages: list[dict], model: str) -> tuple[str, int, int, float]:
         r = requests.post(
             f"{base}/chat/completions",
             headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-            json={"model": model, "messages": messages,
+            json={"model": model, "messages": messages, "max_tokens": MAX_OUTPUT_TOKENS,
                   "response_format": {"type": "json_schema",
                                       "json_schema": {"name": "extraction", "schema": _schema(), "strict": False}}},
-            timeout=300)
+            timeout=(10, int(os.environ.get("LLM_TIMEOUT", "60"))))
         if r.status_code != 200:
             raise ValueError(f"HTTP {r.status_code}: {r.text[:120]}")
         data = r.json()
@@ -77,10 +80,13 @@ def _chat(messages: list[dict], model: str) -> tuple[str, int, int, float]:
             cost = float((data.get("provider_metadata") or {}).get("gateway", {}).get("cost", 0) or 0)
         except (TypeError, ValueError):
             cost = 0.0
-        return (data["choices"][0]["message"]["content"], int(usage.get("prompt_tokens", 0)),
+        choice = data["choices"][0]
+        if choice.get("finish_reason") == "length":  # 상한에서 잘린 출력은 깨진 JSON이므로 실패로 보고 다시 시도한다
+            raise ValueError("output truncated at max_tokens")
+        return (choice["message"]["content"], int(usage.get("prompt_tokens", 0)),
                 int(usage.get("completion_tokens", 0)), cost)
     url = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-    r = requests.post(f"{url}/api/chat", timeout=300, json={
+    r = requests.post(f"{url}/api/chat", timeout=int(os.environ.get("LLM_TIMEOUT", "300")), json={
         "model": model, "stream": False, "think": False, "format": _schema(),
         "options": {"temperature": 0, "num_ctx": 8192}, "messages": messages})
     data = r.json()

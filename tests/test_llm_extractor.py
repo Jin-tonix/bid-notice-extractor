@@ -85,3 +85,23 @@ def test_gateway_error_status_is_recorded_not_raised(monkeypatch):
     with patch("src.llm_extractor.requests.post", return_value=r):
         res, stats = extract(CH, "공고")
     assert res.qualifications == [] and stats.errors
+
+
+def test_gateway_request_caps_output_and_connect_timeout(monkeypatch):
+    monkeypatch.setenv("LLM_BACKEND", "gateway")
+    monkeypatch.setenv("AI_GATEWAY_API_KEY", "k")
+    with patch("src.llm_extractor.requests.post", return_value=_gw(json.dumps(GOOD))) as p:
+        extract(CH, "공고")
+    assert p.call_args.kwargs["json"]["max_tokens"] == 4096
+    assert isinstance(p.call_args.kwargs["timeout"], tuple) and p.call_args.kwargs["timeout"][0] <= 15
+
+
+def test_truncated_output_is_an_error_and_retried(monkeypatch):
+    monkeypatch.setenv("LLM_BACKEND", "gateway")
+    monkeypatch.setenv("AI_GATEWAY_API_KEY", "k")
+    cut = _gw('{"qualifications": [{"item": "x"')
+    cut.json.return_value["choices"][0]["finish_reason"] = "length"
+    seq = [cut, _gw(json.dumps(GOOD))]
+    with patch("src.llm_extractor.requests.post", side_effect=seq):
+        res, stats = extract(CH, "공고")
+    assert stats.calls == 2 and len(res.qualifications) == 1 and not stats.errors
