@@ -7,3 +7,4 @@ data/raw/
 data/extracted/
 data/results/cache/
 data/results/experiments_liquid_run.json
+data/results/private/

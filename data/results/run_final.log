@@ -1,11 +1,15 @@
-A None P=0.65 R=0.62 F1=0.64 cand_recall=1.00 llm_s=57 chunks=36/36
-B 0.3 P=0.65 R=0.62 F1=0.64 cand_recall=1.00 llm_s=27 chunks=8/36
-B 0.4 P=0.65 R=0.62 F1=0.64 cand_recall=1.00 llm_s=27 chunks=8/36
-B 0.5 P=0.68 R=0.62 F1=0.65 cand_recall=1.00 llm_s=24 chunks=6/36
-B 0.6 P=0.68 R=0.62 F1=0.65 cand_recall=1.00 llm_s=24 chunks=6/36
-B 0.7 P=0.68 R=0.62 F1=0.65 cand_recall=1.00 llm_s=22 chunks=5/36
-C 0.3 P=0.65 R=0.62 F1=0.64 cand_recall=1.00 llm_s=27 chunks=9/36
-C 0.4 P=0.68 R=0.62 F1=0.65 cand_recall=1.00 llm_s=26 chunks=8/36
-C 0.5 P=0.68 R=0.62 F1=0.65 cand_recall=1.00 llm_s=25 chunks=7/36
-C 0.6 P=0.68 R=0.62 F1=0.65 cand_recall=1.00 llm_s=25 chunks=7/36
-C 0.7 P=0.68 R=0.62 F1=0.65 cand_recall=1.00 llm_s=22 chunks=5/36
+[32mCreating model: ('PP-OCRv5_mobile_det', None, None)[0m
+[32mModel files already exist. Using cached files. To redownload, please delete the directory manually: `/Users/louis/.paddlex/official_models/PP-OCRv5_mobile_det`.[0m
+[32mCreating model: ('korean_PP-OCRv5_mobile_rec', None, None)[0m
+[32mModel files already exist. Using cached files. To redownload, please delete the directory manually: `/Users/louis/.paddlex/official_models/korean_PP-OCRv5_mobile_rec`.[0m
+A None P=0.00 R=0.00 F1=0.00 cand_recall=1.00 llm_s=43 chunks=37/37
+B 0.3 P=0.59 R=0.42 F1=0.49 cand_recall=1.00 llm_s=31 chunks=7/37
+B 0.4 P=0.62 R=0.54 F1=0.58 cand_recall=1.00 llm_s=33 chunks=6/37
+B 0.5 P=0.62 R=0.54 F1=0.58 cand_recall=1.00 llm_s=31 chunks=5/37
+B 0.6 P=0.62 R=0.54 F1=0.58 cand_recall=1.00 llm_s=31 chunks=5/37
+B 0.7 P=0.62 R=0.54 F1=0.58 cand_recall=1.00 llm_s=31 chunks=5/37
+C 0.3 P=0.62 R=0.54 F1=0.58 cand_recall=1.00 llm_s=42 chunks=10/37
+C 0.4 P=0.62 R=0.54 F1=0.58 cand_recall=1.00 llm_s=34 chunks=7/37
+C 0.5 P=0.62 R=0.54 F1=0.58 cand_recall=1.00 llm_s=34 chunks=7/37
+C 0.6 P=0.62 R=0.54 F1=0.58 cand_recall=1.00 llm_s=31 chunks=5/37
+C 0.7 P=0.62 R=0.54 F1=0.58 cand_recall=1.00 llm_s=31 chunks=5/37

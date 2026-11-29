@@ -1,7 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "installCommand": null,
   "buildCommand": null,
-  "outputDirectory": "web"
+  "installCommand": null,
+  "outputDirectory": "web",
+  "functions": {
+    "api/analyze.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{tests/**,docs/**,scripts/**,data/**,web/**,.superpowers/**,.venv/**,**/*.md}"
+    }
+  }
 }

@@ -1,0 +1,5 @@
+# 로컬에서 모든 기능(OCR, 화면, 테스트)을 한 번에 설치한다.
+-r requirements.txt
+-r requirements-ocr.txt
+-r requirements-app.txt
+pytest==9.2.0

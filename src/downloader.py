@@ -1,4 +1,5 @@
 # 첨부파일 다운로드: HTML 오류 페이지는 파일로 취급하지 않는다
+import os
 from pathlib import Path
 
 import requests
@@ -9,6 +10,7 @@ from bs4 import BeautifulSoup
 from src.collector.collect import UA
 from src.collector.filenames import filename_from_headers, infer_suffix
 from src.collector.models import AttachmentLink
+from src.netguard import is_public_url
 from src.collector.generic import FILE_EXTS
 
 
@@ -61,6 +63,9 @@ def download_all(links: list[AttachmentLink], dest: Path, timeout: int = 60) -> 
     out: list[DownloadResult] = []
     used: set[str] = set()
     for link in links:
+        if os.environ.get("BIDLENS_STRICT_NET") == "1" and not is_public_url(link.url):
+            out.append(DownloadResult(name=link.name, error="내부 주소는 내려받지 않습니다", kind="access_blocked"))
+            continue
         target = dest / _safe_name(link.name, used)
         if target.exists() and target.stat().st_size > 0 and _valid(target.name, target.read_bytes()[:8]):
             out.append(DownloadResult(name=link.name, path=target))

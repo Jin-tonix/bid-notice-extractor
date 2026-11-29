@@ -4,52 +4,69 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>BidLens 결과</title>
-<meta name="description" content="AI 입찰공고 분석기 BidLens의 저장된 실행 결과">
-<link rel="icon" href="data:,">
+<title>BidLens 입찰 분석</title>
+<meta name="description" content="입찰공고 URL에서 참여자격, 제출서류, 기타 조건을 원문 인용과 위치와 함께 뽑아 주는 도구">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a5a6f'/%3E%3Ccircle cx='14' cy='14' r='6' fill='none' stroke='white' stroke-width='3'/%3E%3Cpath d='M19 19l7 7' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<a class="skip" href="#main">본문으로 건너뛰기</a>
-<header class="wrap head">
-  <h1>BidLens</h1>
-  <p class="sub">AI 입찰공고 분석기</p>
+<a class="skip" href="#out">결과로 건너뛰기</a>
+<header class="top">
+  <div class="brand">
+    <h1>BidLens</h1>
+    <p>입찰공고 URL 하나로 참여자격, 제출서류, 기타 조건을 원문 인용과 위치까지 함께 뽑아 줍니다.</p>
+  </div>
+  <div class="tool">
+    <form id="form" novalidate>
+      <div class="fld grow">
+        <label for="url">공고 URL</label>
+        <input id="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://bluejodal.kr/notices/2826322" aria-describedby="msg note">
+      </div>
+      <div class="fld code" id="codeWrap" hidden>
+        <label for="code">접근 코드</label>
+        <input id="code" type="password" autocomplete="off" spellcheck="false">
+      </div>
+      <button id="go" class="btn primary" type="submit">분석 시작</button>
+    </form>
+    <p id="msg" class="msg" role="alert" hidden></p>
+    <div class="examples" role="group" aria-label="예시 입력">
+      <span class="lbl">예시</span>
+      <button type="button" class="chip" data-url="https://bluejodal.kr/notices/2826322">bluejodal 공고 예시</button>
+      <button type="button" class="chip" data-url="https://bluejodal.kr/notices/" data-edit="1">bluejodal 다른 공고</button>
+      <button type="button" class="chip" data-url="https://" data-edit="1">공고 PDF 주소</button>
+    </div>
+    <p id="reason" class="reason" role="status" hidden></p>
+    <p id="note" class="note">공고 본문은 호스팅된 AI 모델로 전송됩니다. 공개 공고만 넣으세요. 처리 상한은 chunk 25개, 30초입니다.</p>
+  </div>
 </header>
 
-<main class="wrap" id="main">
-  <p id="loading" role="status">불러오는 중…</p>
-  <section id="empty" hidden>
-    <p class="empty">결과 데이터가 아직 없습니다</p>
-  </section>
-
-  <div id="result" hidden>
-    <div class="top">
-      <article id="notice" class="card notice" aria-label="공고 정보"></article>
-      <section id="metrics" class="metrics" aria-label="핵심 지표"></section>
-    </div>
-    <div id="banner" class="banner" role="note" hidden></div>
-
-    <div class="tabs" role="tablist" aria-label="분석 결과">
-      <button role="tab" id="tab-qual" aria-controls="panel-qual" aria-selected="true">참여자격</button>
-      <button role="tab" id="tab-docs" aria-controls="panel-docs" aria-selected="false" tabindex="-1">제출서류</button>
-      <button role="tab" id="tab-exp" aria-controls="panel-exp" aria-selected="false" tabindex="-1">실험 비교</button>
-      <button role="tab" id="tab-notes" aria-controls="panel-notes" aria-selected="false" tabindex="-1">방법·한계</button>
-    </div>
-
-    <div role="tabpanel" id="panel-qual" aria-labelledby="tab-qual" tabindex="0"></div>
-    <div role="tabpanel" id="panel-docs" aria-labelledby="tab-docs" tabindex="0" hidden></div>
-    <div role="tabpanel" id="panel-exp" aria-labelledby="tab-exp" tabindex="0" hidden></div>
-    <div role="tabpanel" id="panel-notes" aria-labelledby="tab-notes" tabindex="0" hidden>
-      <div id="notes-body"></div>
-      <h3>파이프라인</h3>
-      <ol class="pipe" aria-label="처리 단계"></ol>
+<main id="out" class="out" tabindex="0" role="region" aria-label="분석 결과">
+  <div id="state"></div>
+  <div id="report" hidden>
+    <article id="notice" class="notice" aria-label="공고 정보"></article>
+    <ul id="sum" class="sum" aria-label="요약"></ul>
+  </div>
+  <div id="bar" class="bar">
+    <div id="tabs" role="tablist" aria-label="결과 구분"></div>
+    <div class="tools">
+      <label class="sr" for="q">이 탭에서 검색</label>
+      <input id="q" type="search" placeholder="이 탭에서 검색" autocomplete="off">
+      <label class="sr" for="st">상태 필터</label>
+      <select id="st">
+        <option value="">상태 전체</option>
+        <option value="required">필수</option>
+        <option value="conditional">조건부</option>
+        <option value="recommended">권장</option>
+        <option value="unclear">불명확</option>
+        <option value="failed">검증 실패만</option>
+      </select>
+      <button type="button" class="btn" id="dl-json">JSON 받기</button>
+      <button type="button" class="btn" id="dl-csv">CSV 받기</button>
     </div>
   </div>
+  <div id="panel" role="tabpanel"></div>
 </main>
-
-<footer class="wrap foot">
-  <p>결과는 저장된 실제 실행 결과이며 이 페이지는 분석을 실행하지 않습니다.</p>
-</footer>
+<p id="live" class="sr" role="status" aria-live="polite"></p>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,27 +1,11 @@
-# BidLens 의존성. 검증한 환경: Python 3.12.13, macOS 26.7 Intel(x86_64), CPU 전용.
-# 설치: python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
-
-# --- 수집·파싱 ---
+# BidLens 핵심 의존성(수집·파싱·판단 모델 필터·LLM 추출·근거 검증). Vercel 함수와 로컬이 같이 쓴다. OCR·화면용은 따로 둔다.
+# 로컬 전체 설치: python3.12 -m venv .venv && .venv/bin/pip install -r requirements-local.txt
+# 검증한 환경: Python 3.12.13, macOS 26.7 Intel(x86_64), CPU 전용.
 requests==2.34.2
 beautifulsoup4==4.15.0
 pymupdf==1.28.2        # 텍스트 PDF 직접 추출, 스캔 페이지 렌더링 (PyPI 휠만 사용: 소스 빌드는 매우 오래 걸린다)
 openpyxl==3.1.5
 olefile==0.47          # HWP 5.x 본문 파서
-
-# --- 데이터 모델·설정·평가 ---
 pydantic>=2,<3
 python-dotenv==1.2.4
-numpy==2.3.5           # paddlepaddle 3.0.0 설치 후 이 버전으로 해석됨(검증)
-pandas==3.1.1
-
-# --- OCR: PaddleOCR 3.7.0 + PP-OCRv5 한국어(korean_PP-OCRv5_mobile_rec), CPU ---
-# paddlepaddle 3.0.0 은 이 플랫폼(macOS x86_64, Python 3.12)에서 pip 가 제공하는 3.x 휠이다. GPU 는 OCR_DEVICE=gpu 이고 실제로 지원될 때만 쓴다.
-# 첫 실행 때 PP-OCRv5_mobile_det, korean_PP-OCRv5_mobile_rec 모델 파일(합계 약 20MB)을 ~/.paddlex 로 내려받는다.
-paddlepaddle==3.0.0
-paddleocr==3.7.0       # 의존성으로 paddlex==3.7.2, opencv-contrib-python==4.10.0.84, shapely, pyclipper 가 함께 설치됨
-
-# --- 로컬 분석 화면 ---
-streamlit==1.67.0
-
-# --- 테스트 ---
-pytest==9.2.0
+numpy==2.3.5           # paddlepaddle 3.0.0 과 함께 설치했을 때 이 버전으로 해석됨(검증)

@@ -33,6 +33,23 @@ Use ONLY the given excerpts. Return JSON only, matching the given schema.
 - If an excerpt contains nothing relevant, return empty lists."""
 
 
+MAX_RATE_RETRIES = 8  # 무료 구간은 분당 요청 수가 제한된다(예: 5회). 429 는 서버가 알려 준 시간만큼 기다렸다가 다시 보낸다
+
+
+class RateLimited(Exception):
+    def __init__(self, wait: float):
+        self.wait = wait
+        super().__init__(f"HTTP 429 (retry after {wait:.0f}s)")
+
+
+def _retry_after(r) -> float:
+    try:
+        return float((r.headers or {}).get("retry-after", ""))
+    except (TypeError, ValueError):
+        m = re.search(r"[Rr]etry after (\d+)\s*s", r.text or "")
+        return float(m.group(1)) if m else 15.0
+
+
 MAX_OUTPUT_TOKENS = 4096  # 추론형 모델이 끝없이 생성하는 것을 막는다(무료 nemotron이 한 chunk에 45k 토큰/771초를 쓴 적이 있다)
 
 
@@ -43,6 +60,7 @@ class LLMStats(BaseModel):
     seconds: float = 0.0
     errors: list[str] = Field(default_factory=list)
     cache_hits: int = 0
+    skipped_chunks: int = 0  # 시간 상한 때문에 처리하지 못한 chunk 수
     cost_usd: float = 0.0
 
 
@@ -80,6 +98,8 @@ def _chat(messages: list[dict], model: str) -> tuple[str, int, int, float]:
                   "response_format": {"type": "json_schema",
                                       "json_schema": {"name": "extraction", "schema": _schema(), "strict": False}}},
             timeout=(10, int(os.environ.get("LLM_TIMEOUT", "60"))))
+        if r.status_code == 429:
+            raise RateLimited(_retry_after(r))
         if r.status_code != 200:
             raise ValueError(f"HTTP {r.status_code}: {r.text[:120]}")
         data = r.json()
@@ -102,14 +122,17 @@ def _chat(messages: list[dict], model: str) -> tuple[str, int, int, float]:
             int(data.get("eval_count", 0)), 0.0)
 
 
-def _call(batch: list[Chunk], title: str, stats: LLMStats, retries: int) -> ExtractionResult | None:
+def _call(batch: list[Chunk], title: str, stats: LLMStats, retries: int,
+          deadline: float | None = None) -> ExtractionResult | None:
     model = os.environ.get("LLM_MODEL", "qwen3:1.7b")
     body = "\n\n".join(f"[{c.chunk_id}]\n{c.text}" for c in batch)
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": f"Notice: {title}\n\nExcerpts:\n\n{body}"},
     ]
-    for attempt in range(retries):
+    attempt = 0
+    rate_left = MAX_RATE_RETRIES
+    while attempt < retries:
         t0 = time.time()
         stats.calls += 1
         try:
@@ -119,11 +142,18 @@ def _call(batch: list[Chunk], title: str, stats: LLMStats, retries: int) -> Extr
             stats.completion_tokens += tout
             stats.cost_usd += cost
             return ExtractionResult.model_validate(json.loads(content))
+        except RateLimited as e:
+            stats.seconds += time.time() - t0
+            if rate_left <= 0 or (deadline is not None and time.time() + e.wait + 1 > deadline):
+                stats.errors.append(f"rate_limited: {e}")  # 기다릴 수 없으면 조용히 비우지 않고 오류로 남긴다
+                return None
+            rate_left -= 1
+            time.sleep(e.wait + 1)  # 서버가 알려 준 시간 후 다시 보낸다(형식 오류 재시도 횟수는 쓰지 않는다)
         except (ValueError, ValidationError, KeyError, requests.RequestException) as e:
             stats.seconds += time.time() - t0
-            msg = f"{type(e).__name__} (attempt {attempt + 1}): {str(e)[:80]}"
-            if attempt == retries - 1:
-                stats.errors.append(msg)
+            attempt += 1
+            if attempt == retries:
+                stats.errors.append(f"{type(e).__name__} (attempt {attempt}): {str(e)[:80]}")
     return None
 
 
@@ -132,12 +162,16 @@ def _norm(s: str) -> str:
 
 
 def extract(chunks: list[Chunk], notice_title: str, batch_chars: int = 5000,
-            retries: int = 3) -> tuple[ExtractionResult, LLMStats]:
+            retries: int = 3, deadline: float | None = None) -> tuple[ExtractionResult, LLMStats]:
     stats = LLMStats()
     merged = ExtractionResult()
     seen: set[tuple[str, str]] = set()
-    for batch in _batches(chunks, batch_chars):
-        res = _call(batch, notice_title, stats, retries)
+    batches = _batches(chunks, batch_chars)
+    for n, batch in enumerate(batches):
+        if deadline is not None and time.time() > deadline:
+            stats.skipped_chunks = sum(len(b) for b in batches[n:])  # 시간 상한: 남은 batch 는 처리하지 않고 알린다
+            break
+        res = _call(batch, notice_title, stats, retries, deadline)
         if res is None:
             continue
         for kind in ("qualifications", "documents", "other_conditions"):

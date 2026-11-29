@@ -10,6 +10,7 @@ from bs4 import BeautifulSoup
 from src.collector.bluejodal import BlueJodalAdapter
 from src.collector.filenames import filename_from_headers
 from src.collector.generic import FILE_EXTS, GenericHtmlAdapter
+from src.netguard import is_public_url
 from src.collector.models import AttachmentLink, CollectResult, Issue, NoticePage
 
 UA = {"User-Agent": "Mozilla/5.0"}
@@ -79,6 +80,10 @@ def _needs_render(soup: BeautifulSoup, text: str, page: NoticePage) -> bool:
     return len(soup.find_all("script")) >= 3 and not (page.notice_no or page.deadline)
 
 
+def _strict() -> bool:
+    return os.environ.get("BIDLENS_STRICT_NET") == "1"
+
+
 def collect_notice(url: str, render: Callable[[str], str] = render_with_playwright, timeout: int = 30) -> CollectResult:
     res = CollectResult()
     url = clean_url(url) if url else url
@@ -90,6 +95,9 @@ def collect_notice(url: str, render: Callable[[str], str] = render_with_playwrig
         r = requests.get(url, headers=UA, timeout=timeout, allow_redirects=True)
     except requests.RequestException as e:
         res.issues.append(Issue(stage="fetch", kind="network_error", subject=url, message=type(e).__name__))
+        return res
+    if _strict() and not is_public_url(r.url or url):  # 리디렉션이 내부 주소로 향했는지 확인한다
+        res.issues.append(Issue(stage="fetch", kind="access_blocked", subject=url, message="내부 주소로 연결되어 중단했습니다"))
         return res
     status = r.status_code
     kinds = {401: "login_required", 403: "access_blocked", 429: "access_blocked", 404: "not_found", 410: "not_found"}

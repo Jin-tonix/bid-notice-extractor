@@ -40,11 +40,12 @@ def _prob(answer: object) -> float | None:
 
 def score_jev(chunks: list[Chunk], notice_context: str, batch: int | None = None,
               base: str | None = None, key: str | None = None, model: str | None = None,
-              timeout: int = 90) -> JevScores:
+              timeout: int | None = None) -> JevScores:
     base = (base or os.environ.get("DECISION_BASE_URL", DEFAULT_BASE)).rstrip("/")
     key = key or os.environ.get("AI_GATEWAY_API_KEY") or os.environ.get("JEV_API_KEY", "")
     model = model or os.environ.get("DECISION_MODEL", DEFAULT_MODEL)
     batch = batch or int(os.environ.get("JEV_BATCH", "20"))
+    timeout = timeout or int(os.environ.get("DECISION_TIMEOUT", "90"))
     if not key:
         raise JevError("AI_GATEWAY_API_KEY / JEV_API_KEY not set")
     out = JevScores(model=model)

@@ -105,3 +105,49 @@ def test_truncated_output_is_an_error_and_retried(monkeypatch):
     with patch("src.llm_extractor.requests.post", side_effect=seq):
         res, stats = extract(CH, "공고")
     assert stats.calls == 2 and len(res.qualifications) == 1 and not stats.errors
+
+
+def _status_resp(code, headers=None, text="Rate limit exceeded. Retry after 46s."):
+    r = MagicMock()
+    r.status_code = code
+    r.text = text
+    r.headers = headers or {}
+    return r
+
+
+def test_rate_limit_429_waits_for_retry_after_then_succeeds(monkeypatch):
+    monkeypatch.setenv("LLM_BACKEND", "gateway")
+    monkeypatch.setenv("AI_GATEWAY_API_KEY", "k")
+    seq = [_status_resp(429, {"retry-after": "46"}), _gw(json.dumps(GOOD))]
+    with patch("src.llm_extractor.requests.post", side_effect=seq) as p, patch("src.llm_extractor.time.sleep") as sl:
+        res, stats = extract(CH, "공고")
+    assert p.call_count == 2 and len(res.qualifications) == 1 and not stats.errors
+    assert sl.call_args.args[0] >= 46  # 서버가 알려 준 시간만큼 기다린다
+
+
+def test_retry_after_is_read_from_message_when_header_is_missing(monkeypatch):
+    monkeypatch.setenv("LLM_BACKEND", "gateway")
+    monkeypatch.setenv("AI_GATEWAY_API_KEY", "k")
+    seq = [_status_resp(429, {}, "limit reached. Retry after 12s."), _gw(json.dumps(GOOD))]
+    with patch("src.llm_extractor.requests.post", side_effect=seq), patch("src.llm_extractor.time.sleep") as sl:
+        extract(CH, "공고")
+    assert 12 <= sl.call_args.args[0] <= 20
+
+
+def test_rate_limit_that_never_clears_is_an_error_not_a_silent_empty_result(monkeypatch):
+    monkeypatch.setenv("LLM_BACKEND", "gateway")
+    monkeypatch.setenv("AI_GATEWAY_API_KEY", "k")
+    with patch("src.llm_extractor.requests.post", return_value=_status_resp(429, {"retry-after": "1"})), \
+         patch("src.llm_extractor.time.sleep"):
+        res, stats = extract(CH, "공고")
+    assert res.qualifications == [] and stats.errors and "429" in stats.errors[0]
+
+
+def test_rate_limit_wait_beyond_the_deadline_gives_up_immediately(monkeypatch):
+    import time as _t
+    monkeypatch.setenv("LLM_BACKEND", "gateway")
+    monkeypatch.setenv("AI_GATEWAY_API_KEY", "k")
+    with patch("src.llm_extractor.requests.post", return_value=_status_resp(429, {"retry-after": "46"})) as p, \
+         patch("src.llm_extractor.time.sleep") as sl:
+        res, stats = extract(CH, "공고", deadline=_t.time() + 5)
+    assert p.call_count == 1 and sl.call_count == 0 and stats.errors  # 남은 시간보다 오래 기다려야 하면 기다리지 않는다

@@ -24,7 +24,8 @@ from src.ziputil import extract_zip
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
-CACHE = ROOT / "data" / "results" / "cache"
+DATA = Path(os.environ.get("BIDLENS_DATA_DIR", ROOT / "data"))  # 서버리스에서는 /tmp 로 바꾼다
+CACHE = DATA / "results" / "cache"
 _PARSED: dict[str, tuple[list[Chunk], list[str], list[Issue]]] = {}
 STEPS = ["fetch", "download", "parse", "filter", "extract", "validate"]
 
@@ -73,7 +74,7 @@ def collect_chunks(page: NoticePage, raw: Path, warnings: list[str],
         members: list[tuple[Path, str | None]] = [(r.path, None)]
         if r.path.suffix.lower() == ".zip":
             try:
-                out = extract_zip(r.path, ROOT / "data" / "extracted" / r.path.stem)
+                out = extract_zip(r.path, DATA / "extracted" / r.path.stem)
                 members = [(p, r.path.name) for p in out if p.suffix.lower() != ".zip"]
             except (ValueError, OSError) as e:
                 warnings.append(f"zip failed: {r.name} ({e})")
@@ -110,12 +111,15 @@ def _cache_path(model: str, chunk: Chunk, title: str) -> Path:
     return CACHE / hashlib.sha256(model.encode()).hexdigest()[:8] / f"{chunk.chunk_id}_{h}.json"
 
 
-def extract_per_chunk(chunks: list[Chunk], title: str) -> tuple[ExtractionResult, LLMStats]:
+def extract_per_chunk(chunks: list[Chunk], title: str, deadline: float | None = None) -> tuple[ExtractionResult, LLMStats]:
     """청크마다 한 번씩 추출하고 결과를 디스크에 캐시한다(temperature 0이라 같은 입력은 같은 출력)."""
     model = os.environ.get("LLM_MODEL", "qwen3:1.7b")
     merged, total = ExtractionResult(), LLMStats()
     seen: set[tuple[str, str]] = set()
-    for c in chunks:
+    for i, c in enumerate(chunks):
+        if deadline is not None and time.time() > deadline:
+            total.skipped_chunks = len(chunks) - i  # 시간 상한: 남은 chunk 는 처리하지 않고 알린다
+            break
         p = _cache_path(model, c, title)
         res = st = None
         if p.exists():
@@ -152,9 +156,12 @@ def extract_per_chunk(chunks: list[Chunk], title: str) -> tuple[ExtractionResult
 
 def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = lambda s: None,
                  k: int = 12, threshold: float | None = None,
-                 jev_scores: JevScores | None = None, reuse_parse: bool = False) -> PipelineResult:
+                 jev_scores: JevScores | None = None, reuse_parse: bool = False,
+                 max_llm_chunks: int | None = None, time_budget_s: float | None = None,
+                 llm_batch: bool = False) -> PipelineResult:
     if variant not in ("A", "B", "C", "H"):
         raise ValueError(f"unknown variant: {variant}")
+    t_start = time.time()
     timings: dict[str, float] = {}
     warnings: list[str] = []
 
@@ -170,14 +177,14 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
     page = collected.page
     tick("fetch", t0)
     t0 = time.time()
-    results = download_all(page.attachments, ROOT / "data" / "raw")
+    results = download_all(page.attachments, DATA / "raw")
     tick("download", t0)
     t0 = time.time()
     if reuse_parse and url in _PARSED:  # 실험에서 같은 공고를 여러 번 돌릴 때 파싱을 반복하지 않는다
         chunks, names, parse_issues = _PARSED[url]
     else:
         parse_issues = []
-        chunks, names = collect_chunks(page, ROOT / "data" / "raw", warnings, results, parse_issues)
+        chunks, names = collect_chunks(page, DATA / "raw", warnings, results, parse_issues)
         if reuse_parse:
             _PARSED[url] = (chunks, names, parse_issues)
     issues += parse_issues
@@ -206,8 +213,20 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
             raise RuntimeError(f"decision model not available, variant {variant} not run: {e}") from e
     tick("filter", t0)
 
+    if max_llm_chunks is not None and len(cands) > max_llm_chunks:
+        issues.append(Issue(stage="parse", kind="llm_chunks_truncated", subject="",
+                            message=f"추출 대상 {len(cands)}개 중 앞의 {max_llm_chunks}개만 처리했습니다(처리량 상한)"))
+        cands = cands[:max_llm_chunks]
     t0 = time.time()
-    result, stats = extract_per_chunk(cands, page.title)
+    deadline = (t_start + time_budget_s) if time_budget_s else None
+    if llm_batch:  # 라이브 분석: chunk 여러 개를 한 번에 보내 호출 수를 줄인다(무료 구간은 분당 요청 수가 적다)
+        result, stats = extract(cands, page.title, batch_chars=int(os.environ.get("LLM_BATCH_CHARS", "6000")),
+                                deadline=deadline)
+    else:
+        result, stats = extract_per_chunk(cands, page.title, deadline)
+    if stats.skipped_chunks:
+        issues.append(Issue(stage="parse", kind="time_budget_exceeded", subject="",
+                            message=f"시간 상한으로 {stats.skipped_chunks}개 chunk 는 처리하지 못했습니다(일부 결과)"))
     tick("extract", t0)
     t0 = time.time()
     result = validate(result, chunks, set(names))

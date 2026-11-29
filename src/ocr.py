@@ -35,6 +35,10 @@ _ENGINE: Any = None
 _LOCK = threading.Lock()
 
 
+class OcrUnavailable(RuntimeError):
+    """이 환경에서는 OCR 을 쓸 수 없을 때(OCR_ENABLED=0, PaddleOCR 미설치). 사용자에게 건너뛴 사실을 알린다."""
+
+
 class OcrInputError(ValueError):
     """이미지를 읽을 수 없을 때. 빈 결과로 바꾸지 않고 사용자에게 사유를 알린다."""
 
@@ -104,9 +108,14 @@ def _device() -> str:
 
 def get_paddle_engine() -> Any:
     global _ENGINE
+    if os.environ.get("OCR_ENABLED", "1") == "0":
+        raise OcrUnavailable("OCR 이 꺼져 있습니다(OCR_ENABLED=0)")
     with _LOCK:
         if _ENGINE is None:
-            from paddleocr import PaddleOCR
+            try:
+                from paddleocr import PaddleOCR
+            except ImportError as e:
+                raise OcrUnavailable("PaddleOCR 가 설치되어 있지 않습니다") from e
 
             _ENGINE = PaddleOCR(
                 ocr_version=OCR_VERSION,
@@ -225,7 +234,8 @@ def row_text(row: list[OcrLine]) -> str:
 def recognize(img: Any, page_number: int = 1, source_filename: str = "", image_path: str | None = None) -> list[OcrLine]:
     """이미지 하나를 PaddleOCR(PP-OCRv5 한국어)로 읽는다. 텍스트·신뢰도·좌표는 그대로 두고 겹치는 중복만 지운다."""
     arr = normalize_image(img)
-    results = get_paddle_engine().predict(arr)
+    engine = get_paddle_engine()
+    results = engine.predict(arr)
     return dedupe_lines(parse_predict(results, page_number, source_filename, image_path))
 
 

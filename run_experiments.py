@@ -71,6 +71,13 @@ def main() -> None:
                     row.update(gold_status="none", metrics=None)
                     print(v, thr, "no gold set for this notice: extraction only, no accuracy reported")
                 rows.append(row)
+                # 항목별 추출 결과는 직원 이름이 들어갈 수 있어 공개 저장소가 아니라 git 에 올라가지 않는 폴더에 둔다
+                priv = Path("data/results/private")
+                priv.mkdir(parents=True, exist_ok=True)
+                (priv / f"items_{v}_{thr}.json").write_text(json.dumps(
+                    {"notice": r.notice.model_dump(), "result": r.result.model_dump(),
+                     "chunks": [{"chunk_id": c.chunk_id, "source": c.source.model_dump()} for c in r.candidates]},
+                    ensure_ascii=False, indent=1), encoding="utf-8")
     out = {"n_notices": len(evaluated), "n_gold_by_notice": n_gold_by_notice,
            "n_gold": sum(n_gold_by_notice.values()),
            "gold_status": sorted({r.get("gold_status") for r in rows if r.get("gold_status")}), "rows": rows}

@@ -14,7 +14,7 @@ def check(url: str) -> dict:
     t0 = time.time()
     row: dict = {"url": url.split("&utm_")[0].split("?utm_")[0]}
     try:
-        r = run_pipeline(url, "C")
+        r = run_pipeline(url, "C", max_llm_chunks=40, time_budget_s=400)  # 큰 공고는 처리량·시간 상한을 둔다
     except CollectionError as e:
         row.update(collected=False, failed_stage="/".join(f"{i.stage}:{i.kind}" for i in e.issues),
                    reason="; ".join(i.message for i in e.issues))

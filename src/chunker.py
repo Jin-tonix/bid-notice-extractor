@@ -8,7 +8,7 @@ import pymupdf
 from openpyxl.utils import get_column_letter
 
 from src.collector.models import Issue
-from src.ocr import OcrLine, lines_to_rows, recognize
+from src.ocr import OcrLine, OcrUnavailable, lines_to_rows, recognize
 from src.parser import Sheet, hwpx_images, parse_hwp, parse_hwpx, parse_xlsx
 from src.schemas import Chunk, Source
 
@@ -113,9 +113,9 @@ def _ocr_chunks(lines: list[OcrLine], path: Path, doc_idx: int, kind: str, archi
     return chunks
 
 
-def _pdf_chunks(path: Path, doc_idx: int, archive: str | None) -> tuple[list[Chunk], int]:
+def _pdf_chunks(path: Path, doc_idx: int, archive: str | None) -> tuple[list[Chunk], int, int]:
     out: list[Chunk] = []
-    ocr_done = skipped = 0
+    ocr_done = skipped = unavailable = 0
     section: str | None = None
     with pymupdf.open(path) as doc:
         for page_no, page in enumerate(doc, start=1):
@@ -127,6 +127,9 @@ def _pdf_chunks(path: Path, doc_idx: int, archive: str | None) -> tuple[list[Chu
                 ocr_done += 1
                 try:
                     lines = _ocr_pdf_page(page, page_no, path.name)
+                except OcrUnavailable:
+                    unavailable += 1  # 이 환경에서는 OCR 을 쓸 수 없다: 건너뛰고 알린다
+                    continue
                 except Exception as e:  # OCR 실패가 다른 페이지를 버리지 않게 한다
                     log.error("OCR failed on page %s of %s: %s", page_no, path.name, e)
                     continue
@@ -142,7 +145,7 @@ def _pdf_chunks(path: Path, doc_idx: int, archive: str | None) -> tuple[list[Chu
                     text=body,
                     source=Source(filename=path.name, file_type="pdf", page=page_no, section=sec, archive=archive),
                 ))
-    return out, skipped
+    return out, skipped, unavailable
 
 
 def _ocr_pdf_page(page: "pymupdf.Page", page_no: int, filename: str) -> list[OcrLine]:
@@ -160,17 +163,21 @@ def _lines_chunks(lines: list[str], path: Path, doc_idx: int, kind: str,
     ]
 
 
-def _hwpx_chunks(path: Path, doc_idx: int, archive: str | None) -> list[Chunk]:
+def _hwpx_chunks(path: Path, doc_idx: int, archive: str | None) -> tuple[list[Chunk], int]:
     """XML 본문은 본문대로, 안에 든 이미지는 이미지별로 OCR 해서 별도 chunk 로 만든다(본문에 이어 붙이지 않는다)."""
     chunks = _lines_chunks(parse_hwpx(path), path, doc_idx, "hwpx", archive, "body")
+    unavailable = 0
     for k, (name, data) in enumerate(hwpx_images(path), start=1):
         try:
             lines = recognize(data, source_filename=path.name, image_path=name)
+        except OcrUnavailable:
+            unavailable += 1
+            continue
         except Exception as e:  # noqa: BLE001 - 이미지 하나의 OCR 실패가 본문과 다른 이미지를 버리지 않게 한다
             log.error("OCR failed for %s in %s: %s", name, path.name, e)
             continue
         chunks += _ocr_chunks(lines, path, doc_idx, "hwpx-image-ocr", archive, f"img_{k:02d}", image_path=name)
-    return chunks
+    return chunks, unavailable
 
 
 def _xlsx_chunks(path: Path, doc_idx: int, archive: str | None) -> list[Chunk]:
@@ -246,7 +253,10 @@ def parse_file(path: Path, doc_index: int, archive: str | None = None) -> tuple[
                          message=f"확장자는 {suffix}인데 실제 형식은 {actual}입니다")
     try:
         if suffix == ".pdf":
-            chunks, skipped = _pdf_chunks(path, doc_index, archive)
+            chunks, skipped, unavailable = _pdf_chunks(path, doc_index, archive)
+            if unavailable:
+                return chunks, Issue(stage="parse", kind="ocr_unavailable", subject=path.name,
+                                     message=f"이 환경에서는 OCR 을 쓸 수 없어 스캔 페이지 {unavailable}장을 건너뛰었습니다")
             if skipped:
                 return chunks, Issue(stage="parse", kind="ocr_truncated", subject=path.name,
                                      message=f"스캔 페이지 {skipped}장은 OCR 하지 않았습니다(상한 {MAX_OCR_PAGES}장)")
@@ -255,9 +265,15 @@ def parse_file(path: Path, doc_index: int, archive: str | None = None) -> tuple[
         elif suffix == ".hwp":
             chunks = _lines_chunks(parse_hwp(path), path, doc_index, "hwp", archive, "body")
         elif suffix == ".hwpx":
-            chunks = _hwpx_chunks(path, doc_index, archive)
+            chunks, unavailable = _hwpx_chunks(path, doc_index, archive)
+            if unavailable and not chunks:
+                return chunks, Issue(stage="parse", kind="ocr_unavailable", subject=path.name,
+                                     message=f"이 환경에서는 OCR 을 쓸 수 없어 이미지 {unavailable}개를 건너뛰었습니다")
         else:
             chunks = _ocr_chunks(recognize(path, source_filename=path.name), path, doc_index, "image-ocr", archive, "ocr")
+    except OcrUnavailable as e:
+        return [], Issue(stage="parse", kind="ocr_unavailable", subject=path.name,
+                         message=f"이 환경에서는 OCR 을 쓸 수 없어 건너뛰었습니다({e})")
     except Exception as e:  # 한 파일 실패가 전체를 멈추지 않게 하되 사유는 남긴다
         log.error("failed to parse %s: %s", path.name, type(e).__name__)
         return [], Issue(stage="parse", kind="parse_failed", subject=path.name, message=f"{type(e).__name__}: {str(e)[:100]}")
