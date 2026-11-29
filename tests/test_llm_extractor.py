@@ -2,6 +2,8 @@
 import json
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from src.llm_extractor import SYSTEM_PROMPT, extract
 from src.schemas import Chunk, Source
 
@@ -49,3 +51,37 @@ def test_batches_split_by_char_budget_and_merge():
         res, stats = extract(many, "공고", batch_chars=1000)
     assert p.call_count == 3
     assert len(res.qualifications) == 1  # 같은 인용문은 중복 제거
+
+
+def _gw(content: str, cost: str | None = "0.0001"):
+    r = MagicMock()
+    r.status_code = 200
+    body = {"choices": [{"message": {"content": content}}], "usage": {"prompt_tokens": 12, "completion_tokens": 7}}
+    if cost is not None:
+        body["provider_metadata"] = {"gateway": {"cost": cost}}
+    r.json.return_value = body
+    return r
+
+
+def test_gateway_backend_uses_chat_completions_and_records_usage(monkeypatch):
+    monkeypatch.setenv("LLM_BACKEND", "gateway")
+    monkeypatch.setenv("LLM_MODEL", "alibaba/qwen3.7-flash")
+    monkeypatch.setenv("AI_GATEWAY_API_KEY", "k")
+    with patch("src.llm_extractor.requests.post", return_value=_gw(json.dumps(GOOD))) as p:
+        res, stats = extract(CH, "공고")
+    assert p.call_args.args[0].endswith("/chat/completions")
+    assert p.call_args.kwargs["headers"]["Authorization"] == "Bearer k"
+    assert p.call_args.kwargs["json"]["model"] == "alibaba/qwen3.7-flash"
+    assert len(res.qualifications) == 1
+    assert stats.prompt_tokens == 12 and stats.completion_tokens == 7 and stats.cost_usd == pytest.approx(0.0001)
+
+
+def test_gateway_error_status_is_recorded_not_raised(monkeypatch):
+    monkeypatch.setenv("LLM_BACKEND", "gateway")
+    monkeypatch.setenv("AI_GATEWAY_API_KEY", "k")
+    r = MagicMock()
+    r.status_code = 403
+    r.text = "denied"
+    with patch("src.llm_extractor.requests.post", return_value=r):
+        res, stats = extract(CH, "공고")
+    assert res.qualifications == [] and stats.errors

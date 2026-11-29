@@ -12,9 +12,9 @@ from src.pipeline import STEPS, run_pipeline
 load_dotenv(".env")
 GOLD = Path("data/gold/kiost_R26BK01834757.json")
 LABEL = {"fetch": "공고 페이지 수집", "download": "첨부파일 다운로드·압축 해제", "parse": "문서 파싱",
-         "filter": "후보 필터링", "extract": "Qwen 추출", "validate": "원문 근거 검증"}
-VARIANTS = {"A": "A 전체 chunk -> Qwen", "H": "H BM25+벡터 -> Qwen", "B": "B BM25+벡터 -> Jev -> Qwen",
-            "C": "C 전체 -> Jev -> Qwen"}
+         "filter": "후보 필터링", "extract": "LLM 추출", "validate": "원문 근거 검증"}
+VARIANTS = {"A": "A 전체 chunk -> LLM", "H": "H BM25+벡터 -> LLM", "B": "B BM25+벡터 -> 판단모델 -> LLM",
+            "C": "C 전체 -> 판단모델 -> LLM (기본)"}
 
 st.set_page_config(page_title="BidLens", layout="wide")
 st.title("BidLens")
@@ -22,7 +22,7 @@ st.caption("AI 입찰공고 분석기 - 참여자격과 제출서류를 원문 �
 
 url = st.text_input("공고 URL", "https://bluejodal.kr/notices/2826322")
 c1, c2, c3 = st.columns(3)
-variant = c1.selectbox("방식", list(VARIANTS), format_func=VARIANTS.get)
+variant = c1.selectbox("방식", list(VARIANTS), index=list(VARIANTS).index("C"), format_func=VARIANTS.get)
 k = c2.number_input("BM25+벡터 후보 수 k", 3, 60, 12)
 thr = c3.slider("Jev 임계값", 0.1, 0.9, 0.5, 0.1)
 
