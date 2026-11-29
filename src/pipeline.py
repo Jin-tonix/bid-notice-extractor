@@ -74,7 +74,7 @@ def _cache_path(model: str, chunk: Chunk) -> Path:
 
 def extract_per_chunk(chunks: list[Chunk], title: str) -> tuple[ExtractionResult, LLMStats]:
     """청크마다 한 번씩 추출하고 결과를 디스크에 캐시한다(temperature 0이라 같은 입력은 같은 출력)."""
-    model = os.environ.get("LLM_MODEL", "qwen3:8b")
+    model = os.environ.get("LLM_MODEL", "qwen3:1.7b")
     merged, total = ExtractionResult(), LLMStats()
     seen: set[tuple[str, str]] = set()
     for c in chunks:

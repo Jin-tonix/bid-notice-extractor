@@ -56,7 +56,7 @@ def _batches(chunks: list[Chunk], budget: int) -> list[list[Chunk]]:
 
 def _call(batch: list[Chunk], title: str, stats: LLMStats, retries: int) -> ExtractionResult | None:
     url = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-    model = os.environ.get("LLM_MODEL", "qwen3:8b")
+    model = os.environ.get("LLM_MODEL", "qwen3:1.7b")
     body = "\n\n".join(f"[{c.chunk_id}]\n{c.text}" for c in batch)
     payload = {
         "model": model, "stream": False, "think": False, "format": _schema(),
