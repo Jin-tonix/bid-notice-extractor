@@ -11,6 +11,25 @@ import pymupdf
 from pydantic import BaseModel
 
 
+MAX_CONTAINER_BYTES = 200_000_000  # zip 안 선언 크기 합계 상한(압축 폭탄 방어)
+MAX_CONTAINER_ENTRIES = 5_000
+
+
+class ContainerTooLarge(ValueError):
+    pass
+
+
+def _check_container(path: Path) -> None:
+    """xlsx/hwpx 는 zip 이다. 열기 전에 선언 크기·항목 수를 본다.
+    zipfile 은 선언 크기를 넘겨 읽지 않으므로 선언값 검사로 충분하다."""
+    with zipfile.ZipFile(path) as z:
+        infos = z.infolist()
+    if len(infos) > MAX_CONTAINER_ENTRIES:
+        raise ContainerTooLarge(f"zip 항목이 너무 많습니다({len(infos)})")
+    if sum(i.file_size for i in infos) > MAX_CONTAINER_BYTES:
+        raise ContainerTooLarge("압축을 풀면 크기가 상한을 넘습니다")
+
+
 class Sheet(BaseModel):
     name: str
     rows: list[tuple[int, list[str]]]
@@ -22,6 +41,7 @@ def parse_pdf(path: Path) -> list[tuple[int, str]]:
 
 
 def parse_xlsx(path: Path) -> list[Sheet]:
+    _check_container(path)
     wb = openpyxl.load_workbook(path, data_only=True)
     sheets: list[Sheet] = []
     for ws in wb.worksheets:
@@ -91,6 +111,7 @@ def parse_hwp(path: Path) -> list[str]:
 
 
 def parse_hwpx(path: Path) -> list[str]:
+    _check_container(path)
     paras: list[str] = []
     with zipfile.ZipFile(path) as z:
         names = sorted(n for n in z.namelist() if re.search(r"Contents/section\d+\.xml$", n))
@@ -106,6 +127,7 @@ def parse_hwpx(path: Path) -> list[str]:
 
 def hwpx_images(path: Path) -> list[tuple[str, bytes]]:
     """HWPX 안에 삽입된 그림(BinData). 텍스트 없이 그림만 있는 문서가 있다."""
+    _check_container(path)
     out: list[tuple[str, bytes]] = []
     with zipfile.ZipFile(path) as z:
         for n in z.namelist():
