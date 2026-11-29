@@ -1,0 +1,7 @@
+{
+  "note": "Measured once on this machine (CPU, Intel i7 6-core). Input: 1 scanned PDF page (notice page 2 rasterized). Not an engine comparison.",
+  "model": {"det": "PP-OCRv5_mobile_det", "rec": "korean_PP-OCRv5_mobile_rec", "paddleocr": "3.7.0"},
+  "seconds_per_page": {"rec_batch_default": [45.2, 46.5, 44.6], "rec_batch_1": [24.8]},
+  "key_phrases_recognized": "10/10",
+  "mean_confidence": 0.963
+}

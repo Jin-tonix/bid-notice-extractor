@@ -30,9 +30,13 @@ const ISSUE = {
   ocr_truncated: ['OCR 일부만 처리', 'OCR 상한 때문에 일부 페이지만 읽었습니다. 결과가 일부일 수 있습니다.', 'warn'],
   llm_chunks_truncated: ['처리량 상한', '처리량 상한으로 일부 chunk 를 분석하지 못했습니다. 결과가 일부입니다.', 'warn'],
   time_budget_exceeded: ['시간 상한', '시간 상한으로 일부 chunk 를 처리하지 못했습니다. 결과가 일부입니다.', 'warn'],
+  unsupported_content: ['지원하지 않는 응답', '공고 주소가 HTML 이나 문서 파일이 아닌 내용을 돌려줬습니다. 공고 페이지 또는 PDF 주소를 넣어 보세요.', 'err'],
+  server_error: ['사이트 응답 오류', '사이트가 오류를 돌려주었거나 응답이 너무 크거나 느려 중단했습니다. 잠시 후 다시 시도하세요.', 'err'],
+  invalid_url: ['URL 을 쓸 수 없습니다', '공개된 http(s) 주소만 사용할 수 있습니다.', 'err'],
+  chunks_truncated: ['처리량 상한', '처리량 상한으로 일부 chunk 를 분석하지 못했습니다. 결과가 일부입니다.', 'warn'],
   page_body_used: ['페이지 본문만 사용', '첨부 대신 페이지 본문만 분석했습니다. 첨부에만 있는 조건은 빠졌을 수 있습니다.', 'info'],
 };
-const PARTIAL = ['llm_chunks_truncated', 'time_budget_exceeded', 'ocr_truncated', 'ocr_unavailable'];
+const PARTIAL = ['chunks_truncated', 'llm_chunks_truncated', 'time_budget_exceeded', 'ocr_truncated', 'ocr_unavailable'];
 // 요청 자체의 오류 코드와 화면 쪽 오류(timeout, cancelled, network)
 const ERR = {
   disabled: ['라이브 분석이 꺼져 있습니다', '이 서버에서는 분석을 쓸 수 없습니다. 저장된 결과를 보거나 로컬 앱에서 실행하세요.'],
@@ -40,6 +44,7 @@ const ERR = {
   invalid_url: ['URL 을 쓸 수 없습니다', 'http:// 또는 https:// 로 시작하는 공개 공고 주소만 지원합니다. 주소를 다시 확인하세요.'],
   collection_failed: ['공고 원문을 가져오지 못했습니다', `원인은 처리 문제 탭에 있습니다. ${PDF_HINT}`],
   internal_error: ['서버 오류', '분석 중 서버에서 오류가 났습니다. 잠시 후 다시 시도하고, 반복되면 로컬 앱에서 실행하세요.'],
+  rate_limited: ['요청이 너무 많습니다', '잠시(약 10분) 뒤에 다시 시도하세요.'],
   bad_request: ['요청 형식이 올바르지 않습니다', 'URL 을 다시 입력하고 시도하세요.'],
   network: ['서버에 연결하지 못했습니다', '네트워크를 확인하고 다시 시도하세요. 계속 안 되면 로컬 앱에서 실행하세요.'],
   timeout: ['90초 안에 응답이 없어 중단했습니다', `서버 쪽 작업은 계속될 수 있습니다. 첨부가 많은 공고라면 ${PDF_HINT}`],
