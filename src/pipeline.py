@@ -1,0 +1,147 @@
+# 전체 파이프라인: 수집 -> 파싱 -> 필터(A/B/C/H) -> Qwen 추출 -> 근거 검증
+import hashlib
+import json
+import logging
+import os
+import re
+import time
+from pathlib import Path
+from typing import Callable
+
+from pydantic import BaseModel, Field
+
+from src.chunker import build_chunks
+from src.downloader import download_all
+from src.evidence_validator import validate
+from src.fetcher import NoticePage, fetch_notice
+from src.jev_filter import JevError, JevScores, score_jev, select_jev
+from src.llm_extractor import LLMStats, extract
+from src.retrieval import DEFAULT_QUERY, select_hybrid
+from src.schemas import Chunk, ExtractionResult
+from src.ziputil import extract_zip
+
+log = logging.getLogger(__name__)
+ROOT = Path(__file__).resolve().parent.parent
+CACHE = ROOT / "data" / "results" / "cache"
+STEPS = ["fetch", "download", "parse", "filter", "extract", "validate"]
+
+
+class PipelineResult(BaseModel):
+    notice: NoticePage
+    variant: str
+    n_chunks: int
+    candidates: list[Chunk]
+    result: ExtractionResult
+    llm: LLMStats
+    jev_calls: int = 0
+    jev_scores: dict[str, float] = Field(default_factory=dict)
+    timings: dict[str, float] = Field(default_factory=dict)
+    warnings: list[str] = Field(default_factory=list)
+    files: list[str] = Field(default_factory=list)
+
+
+def collect_chunks(page: NoticePage, raw: Path, warnings: list[str]) -> tuple[list[Chunk], list[str]]:
+    results = download_all(page.attachments, raw)
+    chunks: list[Chunk] = []
+    names: list[str] = []
+    idx = 0
+    for r in results:
+        if r.path is None:
+            warnings.append(f"download failed: {r.name} ({r.error})")
+            continue
+        members: list[tuple[Path, str | None]] = [(r.path, None)]
+        if r.path.suffix.lower() == ".zip":
+            try:
+                out = extract_zip(r.path, ROOT / "data" / "extracted" / r.path.stem)
+                members = [(p, r.path.name) for p in out if p.suffix.lower() != ".zip"]
+            except (ValueError, OSError) as e:
+                warnings.append(f"zip failed: {r.name} ({e})")
+                continue
+        for path, archive in members:
+            idx += 1
+            got = build_chunks(path, idx, archive)
+            if not got:
+                warnings.append(f"no text from: {path.name}")
+            chunks += got
+            names.append(path.name)
+    return chunks, names
+
+
+def _cache_path(model: str, chunk: Chunk) -> Path:
+    h = hashlib.sha256((model + chunk.text).encode()).hexdigest()[:16]
+    return CACHE / re.sub(r"[^\w.-]", "_", model) / f"{chunk.chunk_id}_{h}.json"
+
+
+def extract_per_chunk(chunks: list[Chunk], title: str) -> tuple[ExtractionResult, LLMStats]:
+    """청크마다 한 번씩 추출하고 결과를 디스크에 캐시한다(temperature 0이라 같은 입력은 같은 출력)."""
+    model = os.environ.get("LLM_MODEL", "qwen3:8b")
+    merged, total = ExtractionResult(), LLMStats()
+    seen: set[tuple[str, str]] = set()
+    for c in chunks:
+        p = _cache_path(model, c)
+        if p.exists():
+            d = json.loads(p.read_text(encoding="utf-8"))
+            res, st = ExtractionResult.model_validate(d["result"]), LLMStats.model_validate(d["stats"])
+        else:
+            res, st = extract([c], title, batch_chars=10**9)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(json.dumps({"result": res.model_dump(), "stats": st.model_dump()},
+                                    ensure_ascii=False), encoding="utf-8")
+        total.calls += st.calls
+        total.prompt_tokens += st.prompt_tokens
+        total.completion_tokens += st.completion_tokens
+        total.seconds += st.seconds
+        total.errors += st.errors
+        for kind in ("qualifications", "documents"):
+            for item in getattr(res, kind):
+                key = (kind, re.sub(r"\s+", "", item.evidence_quote))
+                if key not in seen:
+                    seen.add(key)
+                    getattr(merged, kind).append(item)
+    return merged, total
+
+
+def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = lambda s: None,
+                 k: int = 12, threshold: float | None = None) -> PipelineResult:
+    timings: dict[str, float] = {}
+    warnings: list[str] = []
+
+    def tick(name: str, t0: float) -> None:
+        timings[name] = round(time.time() - t0, 2)
+        on_step(name)
+
+    t0 = time.time()
+    page = fetch_notice(url)
+    tick("fetch", t0)
+    t0 = time.time()
+    chunks, names = collect_chunks(page, ROOT / "data" / "raw", warnings)
+    tick("download", t0)
+    tick("parse", time.time())
+
+    t0 = time.time()
+    scores: JevScores | None = None
+    cands = chunks
+    if variant in ("B", "H"):
+        cands = select_hybrid(chunks, DEFAULT_QUERY, k)
+    if variant in ("B", "C"):
+        thr = threshold if threshold is not None else float(os.environ.get("JEV_THRESHOLD", "0.5"))
+        ctx = f"{page.title} / {page.agency} / {page.notice_no}"
+        try:
+            scores = score_jev(cands, ctx)
+            cands = select_jev(cands, scores.scores, thr)
+            warnings += [f"jev gave no score for {m}" for m in scores.missing]
+        except JevError as e:
+            raise RuntimeError(f"Jev not available, variant {variant} not run: {e}") from e
+    tick("filter", t0)
+
+    t0 = time.time()
+    result, stats = extract_per_chunk(cands, page.title)
+    tick("extract", t0)
+    t0 = time.time()
+    result = validate(result, chunks, set(names))
+    tick("validate", t0)
+    return PipelineResult(
+        notice=page, variant=variant, n_chunks=len(chunks), candidates=cands, result=result, llm=stats,
+        jev_calls=scores.calls if scores else 0, jev_scores=scores.scores if scores else {},
+        timings=timings, warnings=warnings, files=names,
+    )
