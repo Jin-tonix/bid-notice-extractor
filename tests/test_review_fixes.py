@@ -57,7 +57,7 @@ def _resp(ctype, body):
 
 def test_html_body_with_binary_content_type_rejected(tmp_path):
     link = AttachmentLink(name="a.zip", url="http://x/a")
-    with patch("src.downloader.requests.get", return_value=_resp("application/octet-stream", b"<html>error</html>")):
+    with patch("src.downloader.safe_get", return_value=_resp("application/octet-stream", b"<html>error</html>")):
         res = download_all([link], tmp_path)
     assert res[0].path is None and res[0].error
 
@@ -65,14 +65,14 @@ def test_html_body_with_binary_content_type_rejected(tmp_path):
 def test_cached_html_file_is_not_trusted(tmp_path):
     (tmp_path / "a.zip").write_bytes(b"<html>old error</html>")
     link = AttachmentLink(name="a.zip", url="http://x/a")
-    with patch("src.downloader.requests.get", return_value=_resp("application/zip", b"PK\x03\x04rest")):
+    with patch("src.downloader.safe_get", return_value=_resp("application/zip", b"PK\x03\x04rest")):
         res = download_all([link], tmp_path)
     assert res[0].path is not None and res[0].path.read_bytes().startswith(b"PK")
 
 
 def test_path_in_link_name_is_sanitized(tmp_path):
     link = AttachmentLink(name="../../evil.pdf", url="http://x/a")
-    with patch("src.downloader.requests.get", return_value=_resp("application/pdf", b"%PDF-1")):
+    with patch("src.downloader.safe_get", return_value=_resp("application/pdf", b"%PDF-1")):
         res = download_all([link], tmp_path / "raw")
     assert res[0].path is not None and (tmp_path / "raw") in res[0].path.parents
 

@@ -86,34 +86,6 @@
   "seconds": 25.7
  },
  {
-  "url": "https://www.krihs.re.kr/board.es?act=view&bid=0012&list_no=398694&mid=a10602000000",
-  "collected": true,
-  "adapter": "generic",
-  "title": "2026~2028년도 국토연구원 인쇄 출입 업체 등록 공고",
-  "notice_no": "",
-  "agency": "",
-  "posted": null,
-  "deadline": null,
-  "links_found": 7,
-  "downloaded": 7,
-  "file_types": {
-   ".hwp": 6,
-   ".pdf": 1
-  },
-  "chunks": 518,
-  "issues": [
-   "parse/time_budget_exceeded:  시간 상한으로 13개 chunk 는 처리하지 못했습니다(일부 결과)"
-  ],
-  "qualifications": 0,
-  "documents": 0,
-  "other_conditions": 0,
-  "verified": 0,
-  "items_total": 0,
-  "position_kept": 0,
-  "sample": [],
-  "seconds": 468.6
- },
- {
   "url": "https://centralbid.co.kr/service/bids/detail/60883?return_url=%2Fservice%2Fbids",
   "collected": false,
   "failed_stage": "fetch:login_required",
@@ -165,5 +137,52 @@
    }
   ],
   "seconds": 180.4
+ },
+ {
+  "url": "https://www.krihs.re.kr/board.es?act=view&bid=0012&list_no=398694&mid=a10602000000",
+  "collected": true,
+  "adapter": "generic",
+  "title": "2026~2028년도 국토연구원 인쇄 출입 업체 등록 공고",
+  "notice_no": "",
+  "agency": "",
+  "posted": null,
+  "deadline": null,
+  "links_found": 7,
+  "downloaded": 7,
+  "file_types": {
+   ".hwp": 6,
+   ".pdf": 1
+  },
+  "chunks": 518,
+  "issues": [],
+  "qualifications": 13,
+  "documents": 34,
+  "other_conditions": 18,
+  "verified": 43,
+  "items_total": 65,
+  "position_kept": 65,
+  "sample": [
+   {
+    "item": "나라장터에 인쇄사로 입찰참가자격 등록한 업체",
+    "status": "required",
+    "quote": "나라장터(G2B)에 인쇄사(업종코드 : 1518)로 입찰참가자격을 등록한 업체 중 세종/대전/충청 지역에 본"
+   },
+   {
+    "item": "조달청 전자입찰 이용자 등록한 업체",
+    "status": "required",
+    "quote": "조달청 전자입찰 이용자 등록을 필한 업체로서 ｢국가를 당사자로 하는 계약에 관한 법률｣ 제27조 및 동법률 "
+   },
+   {
+    "doc": "등록신청서",
+    "stage": "bid_submission",
+    "quote": "1) 등록신청서 1부."
+   },
+   {
+    "doc": "조달청 경쟁입찰참가자격 등록증 사본",
+    "stage": "bid_submission",
+    "quote": "2) 조달청 경쟁입찰참가자격 등록증 사본 1부."
+   }
+  ],
+  "seconds": 652.8
  }
 ]

@@ -74,7 +74,7 @@ def collect_chunks(page: NoticePage, raw: Path, warnings: list[str],
         members: list[tuple[Path, str | None]] = [(r.path, None)]
         if r.path.suffix.lower() == ".zip":
             try:
-                out = extract_zip(r.path, DATA / "extracted" / r.path.stem)
+                out = extract_zip(r.path, raw.parent / "extracted" / r.path.stem)
                 members = [(p, r.path.name) for p in out if p.suffix.lower() != ".zip"]
             except (ValueError, OSError) as e:
                 warnings.append(f"zip failed: {r.name} ({e})")
@@ -158,10 +158,13 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
                  k: int = 12, threshold: float | None = None,
                  jev_scores: JevScores | None = None, reuse_parse: bool = False,
                  max_llm_chunks: int | None = None, time_budget_s: float | None = None,
-                 llm_batch: bool = False) -> PipelineResult:
+                 llm_batch: bool = False, strict: bool | None = None, data_dir: Path | None = None,
+                 max_score_chunks: int | None = None) -> PipelineResult:
     if variant not in ("A", "B", "C", "H"):
         raise ValueError(f"unknown variant: {variant}")
     t_start = time.time()
+    net_deadline = (t_start + time_budget_s) if time_budget_s else None  # 수집·다운로드까지 같은 전체 시간 상한을 쓴다
+    data = data_dir if data_dir is not None else DATA
     timings: dict[str, float] = {}
     warnings: list[str] = []
 
@@ -170,21 +173,21 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
         on_step(name)
 
     t0 = time.time()
-    collected = collect_notice(url)
+    collected = collect_notice(url, strict=strict, deadline=net_deadline)
     issues: list[Issue] = list(collected.issues)
     if collected.page is None:
         raise CollectionError(issues)
     page = collected.page
     tick("fetch", t0)
     t0 = time.time()
-    results = download_all(page.attachments, DATA / "raw")
+    results = download_all(page.attachments, data / "raw", strict=strict, deadline=net_deadline)
     tick("download", t0)
     t0 = time.time()
     if reuse_parse and url in _PARSED:  # 실험에서 같은 공고를 여러 번 돌릴 때 파싱을 반복하지 않는다
         chunks, names, parse_issues = _PARSED[url]
     else:
         parse_issues = []
-        chunks, names = collect_chunks(page, DATA / "raw", warnings, results, parse_issues)
+        chunks, names = collect_chunks(page, data / "raw", warnings, results, parse_issues)
         if reuse_parse:
             _PARSED[url] = (chunks, names, parse_issues)
     issues += parse_issues
@@ -194,6 +197,10 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
         if chunks:
             issues.append(Issue(stage="parse", kind="page_body_used", subject=url,
                                 message="첨부에서 읽은 내용이 없어 공고 페이지 본문을 분석했습니다"))
+    if max_score_chunks is not None and len(chunks) > max_score_chunks:  # 점수 계산 전에 상한을 둔다(판단 모델 호출 수 제한)
+        issues.append(Issue(stage="parse", kind="chunks_truncated", subject="",
+                            message=f"chunk {len(chunks)}개 중 앞의 {max_score_chunks}개만 분석했습니다(처리량 상한)"))
+        chunks = chunks[:max_score_chunks]
     tick("parse", t0)
 
     t0 = time.time()

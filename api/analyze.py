@@ -37,8 +37,9 @@ class handler(BaseHTTPRequestHandler):
         except (ValueError, UnicodeDecodeError):
             self._send(400, {"ok": False, "error": "bad_request", "message": "JSON 요청 본문이 필요합니다."})
             return
-        out = service.analyze(payload)
-        status = 200 if out.get("ok") else (403 if out.get("error") in ("disabled", "access_code_required") else 422)
+        client = (self.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        out = service.analyze(payload, client)
+        status = 200 if out.get("ok") else (403 if out.get("error") in ("disabled", "access_code_required", "rate_limited") else 422)
         self._send(status, out)
 
     def do_GET(self) -> None:  # noqa: N802

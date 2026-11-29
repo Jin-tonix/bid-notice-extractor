@@ -40,7 +40,7 @@ def _resp(status=200, body="", ctype="text/html; charset=utf-8", url="http://sit
 
 
 def _collect(resp, render=None):
-    with patch("src.collector.collect.requests.get", return_value=resp):
+    with patch("src.collector.collect.safe_get", return_value=resp):
         return collect_notice("http://site.test/n/1", render=render)
 
 
@@ -111,7 +111,7 @@ def test_direct_file_url_becomes_single_attachment():
 def test_invalid_url_and_network_error():
     assert collect_notice("not a url").issues[0].kind == "invalid_url"
     import requests
-    with patch("src.collector.collect.requests.get", side_effect=requests.ConnectionError("x")):
+    with patch("src.collector.collect.safe_get", side_effect=requests.ConnectionError("x")):
         assert collect_notice("http://site.test/").issues[0].kind == "network_error"
 
 

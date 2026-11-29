@@ -62,12 +62,13 @@ def score_jev(chunks: list[Chunk], notice_context: str, batch: int | None = None
             except requests.RequestException as e:
                 raise JevError(f"request failed: {type(e).__name__}") from e
             out.calls += 1
-            if r.status_code != 429 or attempt == MAX_RETRIES:
+            if r.status_code in (401, 402, 403) or r.status_code != 429 or attempt == MAX_RETRIES:
                 break
             try:  # 무료 구간은 분당 요청 수가 제한된다. 서버가 알려 준 시간만큼(없으면 15초씩 늘려) 기다렸다가 다시 보낸다
                 wait = float((r.headers or {}).get("retry-after", 0))
             except (TypeError, ValueError):
                 wait = 0.0
+            wait = wait if 0 <= wait <= 60 else 60.0
             time.sleep(max(wait, 15.0 * (attempt + 1)))
         if r.status_code != 200:
             raise JevError(f"HTTP {r.status_code}: {r.text[:160]}")

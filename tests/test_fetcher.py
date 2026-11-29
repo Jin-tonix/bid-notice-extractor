@@ -28,14 +28,14 @@ def _resp(ctype: str, body: bytes = b"x"):
 
 def test_html_response_is_error_not_file(tmp_path):
     link = AttachmentLink(name="a.pdf", url="http://x/a")
-    with patch("src.downloader.requests.get", return_value=_resp("text/html; charset=utf-8")):
+    with patch("src.downloader.safe_get", return_value=_resp("text/html; charset=utf-8")):
         res = download_all([link], tmp_path)
     assert res[0].path is None and res[0].error
 
 
 def test_ok_response_saved_and_cached(tmp_path):
     link = AttachmentLink(name="a.pdf", url="http://x/a")
-    with patch("src.downloader.requests.get", return_value=_resp("application/pdf", b"%PDF")) as g:
+    with patch("src.downloader.safe_get", return_value=_resp("application/pdf", b"%PDF")) as g:
         res = download_all([link], tmp_path)
         again = download_all([link], tmp_path)
     assert res[0].path and res[0].path.read_bytes() == b"%PDF"

@@ -1,5 +1,6 @@
 # BlueJodal 전용 어댑터: 이 사이트에서만 필요한 정리(제목 꼬리말, 나라장터 첨부 링크 이름)만 맡는다
 import re
+from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
 
@@ -13,7 +14,7 @@ class BlueJodalAdapter(GenericHtmlAdapter):
     name = "bluejodal"
 
     def matches(self, url: str) -> bool:
-        return "bluejodal.kr" in url
+        return (urlparse(url).hostname or "").lower() in ("bluejodal.kr", "www.bluejodal.kr")
 
     def parse(self, html: str, url: str) -> NoticePage:
         page = super().parse(html, url)

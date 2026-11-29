@@ -233,6 +233,8 @@ def row_text(row: list[OcrLine]) -> str:
 # ----------------------------------------------------------------- 엔진 실행
 def recognize(img: Any, page_number: int = 1, source_filename: str = "", image_path: str | None = None) -> list[OcrLine]:
     """이미지 하나를 PaddleOCR(PP-OCRv5 한국어)로 읽는다. 텍스트·신뢰도·좌표는 그대로 두고 겹치는 중복만 지운다."""
+    if os.environ.get("OCR_ENABLED", "1") == "0":
+        raise OcrUnavailable("OCR_ENABLED=0")
     arr = normalize_image(img)
     engine = get_paddle_engine()
     results = engine.predict(arr)

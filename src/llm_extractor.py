@@ -45,10 +45,11 @@ class RateLimited(Exception):
 
 def _retry_after(r) -> float:
     try:
-        return float((r.headers or {}).get("retry-after", ""))
+        v = float((r.headers or {}).get("retry-after", ""))
     except (TypeError, ValueError):
         m = re.search(r"[Rr]etry after (\d+)\s*s", r.text or "")
-        return float(m.group(1)) if m else 15.0
+        v = float(m.group(1)) if m else 15.0
+    return v if 0 <= v <= 60 else 60.0  # 무한·음수·과대 값은 0~60초로 자른다
 
 
 MAX_OUTPUT_TOKENS = 4096  # 추론형 모델이 끝없이 생성하는 것을 막는다(무료 nemotron이 한 chunk에 45k 토큰/771초를 쓴 적이 있다)

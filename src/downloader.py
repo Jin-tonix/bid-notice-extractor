@@ -11,6 +11,7 @@ from src.collector.collect import UA
 from src.collector.filenames import filename_from_headers, infer_suffix
 from src.collector.models import AttachmentLink
 from src.netguard import is_public_url
+from src.safefetch import BlockedURL, FetchTimeout, TooLarge, safe_get
 from src.collector.generic import FILE_EXTS
 
 
@@ -58,12 +59,23 @@ def _final_target(dest: Path, target: Path, headers: dict, content: bytes, used:
     return dest / _safe_name(target.name + suffix, used) if suffix else None
 
 
-def download_all(links: list[AttachmentLink], dest: Path, timeout: int = 60) -> list[DownloadResult]:
+MAX_FILE_BYTES = 60_000_000
+MAX_TOTAL_BYTES = 150_000_000
+MAX_FILES = 20
+
+
+def download_all(links: list[AttachmentLink], dest: Path, timeout: int = 60, strict: bool | None = None,
+                 deadline: float | None = None) -> list[DownloadResult]:
+    strict = os.environ.get("BIDLENS_STRICT_NET") == "1" if strict is None else strict
+    total = 0
     dest.mkdir(parents=True, exist_ok=True)
     out: list[DownloadResult] = []
     used: set[str] = set()
-    for link in links:
-        if os.environ.get("BIDLENS_STRICT_NET") == "1" and not is_public_url(link.url):
+    for i, link in enumerate(links):
+        if strict and i >= MAX_FILES:
+            out.append(DownloadResult(name=link.name, error="첨부 개수 상한 초과", kind="download_failed"))
+            continue
+        if strict and not is_public_url(link.url, strict=True):
             out.append(DownloadResult(name=link.name, error="내부 주소는 내려받지 않습니다", kind="access_blocked"))
             continue
         target = dest / _safe_name(link.name, used)
@@ -71,7 +83,11 @@ def download_all(links: list[AttachmentLink], dest: Path, timeout: int = 60) -> 
             out.append(DownloadResult(name=link.name, path=target))
             continue
         try:
-            r = requests.get(link.url, headers=UA, timeout=timeout)
+            r = safe_get(link.url, strict=strict, max_bytes=MAX_FILE_BYTES, timeout=timeout, deadline=deadline, headers=UA)
+            total += len(r.content)
+            if strict and total > MAX_TOTAL_BYTES:
+                out.append(DownloadResult(name=link.name, error="첨부 합계 크기 상한 초과", kind="download_failed"))
+                continue
             ctype = r.headers.get("content-type", "")
             kinds = {401: "login_required", 403: "access_blocked", 429: "access_blocked", 404: "not_found"}
             if r.status_code != 200:
@@ -91,6 +107,10 @@ def download_all(links: list[AttachmentLink], dest: Path, timeout: int = 60) -> 
                 else:
                     target.write_bytes(r.content)
                     out.append(DownloadResult(name=link.name, path=target))
+        except BlockedURL:
+            out.append(DownloadResult(name=link.name, error="내부 주소는 내려받지 않습니다", kind="access_blocked"))
+        except (TooLarge, FetchTimeout) as e:
+            out.append(DownloadResult(name=link.name, error=type(e).__name__, kind="download_failed"))
         except requests.RequestException as e:
             out.append(DownloadResult(name=link.name, error=type(e).__name__, kind="download_failed"))
     return out

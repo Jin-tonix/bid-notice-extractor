@@ -17,7 +17,12 @@ from src.schemas import Chunk, ExtractionResult, Qualification, Source, Submissi
 def _public_dns(monkeypatch):
     """성공 경로 테스트는 DNS 에 의존하지 않는다. 주소 검사 자체는 test_netguard 와 invalid_url 테스트가 따로 확인한다."""
     real = service.is_public_url
-    monkeypatch.setattr(service, "is_public_url", lambda u: real(u) if _literal_or_bad(u) else True)
+    monkeypatch.setattr(service, "is_public_url", lambda u, **kw: real(u, **kw) if _literal_or_bad(u) else True)
+
+
+@pytest.fixture(autouse=True)
+def _public_mode(monkeypatch):
+    monkeypatch.setenv("ANALYZE_PUBLIC", "1")
 
 
 def _literal_or_bad(u) -> bool:
@@ -126,3 +131,41 @@ def test_vercel_handler_returns_json_and_rejects_bad_body(monkeypatch):
         h2 = Fake(json.dumps({"url": "https://site.kr/n/1"}).encode())
         h2.do_POST()
     assert h2.status == 200 and json.loads(h2.wfile.getvalue())["ok"] is True
+
+
+def test_without_access_code_or_public_flag_the_service_stays_closed(monkeypatch):
+    monkeypatch.setenv("ANALYZE_ENABLED", "1")
+    monkeypatch.delenv("DEMO_CODE", raising=False)
+    monkeypatch.delenv("ANALYZE_PUBLIC", raising=False)
+    assert service.analyze({"url": "https://example.org/n"})["error"] == "disabled"
+
+
+def test_access_code_compare_is_exact(monkeypatch):
+    monkeypatch.setenv("ANALYZE_ENABLED", "1")
+    monkeypatch.setenv("DEMO_CODE", "열쇠")
+    assert service.analyze({"url": "https://example.org/n", "code": ["열쇠"]})["error"] == "access_code_required"
+    assert service.analyze({"url": "https://example.org/n", "code": "열쇠 "})["error"] == "access_code_required"
+
+
+def test_per_client_rate_limit(monkeypatch):
+    monkeypatch.setenv("ANALYZE_ENABLED", "1")
+    service._HITS.clear()
+    out = [service.analyze({"url": "ftp://x"}, client="1.2.3.4")["error"] for _ in range(service.RATE_LIMIT + 1)]
+    assert out[:-1] == ["invalid_url"] * service.RATE_LIMIT and out[-1] == "rate_limited"
+
+
+def test_server_paths_are_removed_from_issue_messages():
+    assert "/var/folders" not in service._clean("zip failed /var/folders/ab/cd/x.zip bad")
+
+
+def test_pipeline_gets_strict_mode_and_a_private_temp_dir(monkeypatch):
+    monkeypatch.setenv("ANALYZE_ENABLED", "1")
+    seen = {}
+
+    def fake(url, variant, **kw):
+        seen.update(kw)
+        return _result()
+    with patch.object(service, "run_pipeline", fake):
+        service.analyze({"url": "https://example.org/n"})
+    assert seen["strict"] is True and seen["data_dir"].name.startswith("bidlens_") and not seen["data_dir"].exists()
+    assert seen["max_score_chunks"] > 0

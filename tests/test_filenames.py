@@ -40,16 +40,16 @@ def _resp(body: bytes, disp: str | None = None):
 
 def test_download_without_extension_uses_header_name_then_content(tmp_path):
     link = AttachmentLink(name="download.do", url="http://x/cmmn/download.do?idx=1")
-    with patch("src.downloader.requests.get", return_value=_resp(b"%PDF-1.4 x", "attachment; filename=\"입찰공고.pdf\"")):
+    with patch("src.downloader.safe_get", return_value=_resp(b"%PDF-1.4 x", "attachment; filename=\"입찰공고.pdf\"")):
         res = download_all([link], tmp_path / "a")
     assert res[0].path is not None and res[0].path.name == "입찰공고.pdf"
-    with patch("src.downloader.requests.get", return_value=_resp(b"%PDF-1.4 x")):
+    with patch("src.downloader.safe_get", return_value=_resp(b"%PDF-1.4 x")):
         res2 = download_all([link], tmp_path / "b")
     assert res2[0].path is not None and res2[0].path.suffix == ".pdf"
 
 
 def test_unknown_content_without_extension_is_reported_not_guessed(tmp_path):
     link = AttachmentLink(name="download.do", url="http://x/d?id=2")
-    with patch("src.downloader.requests.get", return_value=_resp(b"\x00\x01\x02 binary")):
+    with patch("src.downloader.safe_get", return_value=_resp(b"\x00\x01\x02 binary")):
         res = download_all([link], tmp_path)
     assert res[0].path is None and res[0].kind == "invalid_content"

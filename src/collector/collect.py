@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 from src.collector.bluejodal import BlueJodalAdapter
 from src.collector.filenames import filename_from_headers
 from src.collector.generic import FILE_EXTS, GenericHtmlAdapter
-from src.netguard import is_public_url
+from src.safefetch import BlockedURL, FetchTimeout, TooLarge, safe_get
 from src.collector.models import AttachmentLink, CollectResult, Issue, NoticePage
 
 UA = {"User-Agent": "Mozilla/5.0"}
@@ -84,7 +84,12 @@ def _strict() -> bool:
     return os.environ.get("BIDLENS_STRICT_NET") == "1"
 
 
-def collect_notice(url: str, render: Callable[[str], str] = render_with_playwright, timeout: int = 30) -> CollectResult:
+MAX_PAGE_BYTES = 5_000_000
+
+
+def collect_notice(url: str, render: Callable[[str], str] = render_with_playwright, timeout: int = 30,
+                   strict: bool | None = None, deadline: float | None = None) -> CollectResult:
+    strict = _strict() if strict is None else strict
     res = CollectResult()
     url = clean_url(url) if url else url
     parsed = urlparse(url or "")
@@ -92,12 +97,15 @@ def collect_notice(url: str, render: Callable[[str], str] = render_with_playwrig
         res.issues.append(Issue(stage="fetch", kind="invalid_url", subject=str(url), message="http(s) URL 이 아닙니다"))
         return res
     try:
-        r = requests.get(url, headers=UA, timeout=timeout, allow_redirects=True)
+        r = safe_get(url, strict=strict, max_bytes=MAX_PAGE_BYTES, timeout=timeout, deadline=deadline, headers=UA)
+    except BlockedURL:
+        res.issues.append(Issue(stage="fetch", kind="access_blocked", subject=url, message="내부 주소로 연결되어 중단했습니다"))
+        return res
+    except (TooLarge, FetchTimeout) as e:
+        res.issues.append(Issue(stage="fetch", kind="server_error", subject=url, message=type(e).__name__))
+        return res
     except requests.RequestException as e:
         res.issues.append(Issue(stage="fetch", kind="network_error", subject=url, message=type(e).__name__))
-        return res
-    if _strict() and not is_public_url(r.url or url):  # 리디렉션이 내부 주소로 향했는지 확인한다
-        res.issues.append(Issue(stage="fetch", kind="access_blocked", subject=url, message="내부 주소로 연결되어 중단했습니다"))
         return res
     status = r.status_code
     kinds = {401: "login_required", 403: "access_blocked", 429: "access_blocked", 404: "not_found", 410: "not_found"}
