@@ -43,7 +43,7 @@ def main() -> None:
             rows.append({
                 "variant": v, "threshold": thr, "status": "ok",
                 "gold_status": gold["status"], "n_chunks": r.n_chunks, "n_candidates": len(r.candidates),
-                "metrics": m.model_dump(), "llm": r.llm.model_dump(), "jev_calls": r.jev_calls, "filter_model": r.filter_model, "jev_missing": r.warnings,
+                "metrics": m.model_dump(), "llm": r.llm.model_dump(), "jev_calls": r.jev_calls, "filter_model": r.filter_model, "filter_tokens": r.filter_tokens, "filter_cost_usd": r.filter_cost_usd, "jev_missing": r.warnings,
                 "candidate_ids": [c.chunk_id for c in r.candidates], "items": r.result.model_dump(),
                 "timings": r.timings, "wall_seconds": round(time.time() - t0, 1),
             })

@@ -23,6 +23,7 @@ from src.ziputil import extract_zip
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "data" / "results" / "cache"
+_PARSED: dict[str, tuple[list[Chunk], list[str]]] = {}
 STEPS = ["fetch", "download", "parse", "filter", "extract", "validate"]
 
 
@@ -35,6 +36,8 @@ class PipelineResult(BaseModel):
     llm: LLMStats
     jev_calls: int = 0
     filter_model: str = ""
+    filter_tokens: int = 0
+    filter_cost_usd: float = 0.0
     jev_scores: dict[str, float] = Field(default_factory=dict)
     timings: dict[str, float] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
@@ -46,6 +49,7 @@ def collect_chunks(page: NoticePage, raw: Path, warnings: list[str],
     results = results if results is not None else download_all(page.attachments, raw)
     chunks: list[Chunk] = []
     names: list[str] = []
+    jobs: list[tuple[Path, int, str | None]] = []
     idx = 0
     for r in results:
         if r.path is None:
@@ -61,11 +65,13 @@ def collect_chunks(page: NoticePage, raw: Path, warnings: list[str],
                 continue
         for path, archive in members:
             idx += 1
-            got = build_chunks(path, idx, archive)
-            if not got:
-                warnings.append(f"no text from: {path.name}")
-            chunks += got
-            names.append(path.name)
+            jobs.append((path, idx, archive))
+    for path, idx_, archive in jobs:
+        got = build_chunks(path, idx_, archive)
+        if not got:
+            warnings.append(f"no text from: {path.name}")
+        chunks += got
+        names.append(path.name)
     return chunks, names
 
 
@@ -117,7 +123,7 @@ def extract_per_chunk(chunks: list[Chunk], title: str) -> tuple[ExtractionResult
 
 def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = lambda s: None,
                  k: int = 12, threshold: float | None = None,
-                 jev_scores: JevScores | None = None) -> PipelineResult:
+                 jev_scores: JevScores | None = None, reuse_parse: bool = False) -> PipelineResult:
     if variant not in ("A", "B", "C", "H"):
         raise ValueError(f"unknown variant: {variant}")
     timings: dict[str, float] = {}
@@ -134,8 +140,12 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
     results = download_all(page.attachments, ROOT / "data" / "raw")
     tick("download", t0)
     t0 = time.time()
-    chunks, names = collect_chunks(page, ROOT / "data" / "raw", warnings, results)
-    t0 = time.time()
+    if reuse_parse and url in _PARSED:  # 실험에서 같은 공고를 여러 번 돌릴 때 파싱을 반복하지 않는다
+        chunks, names = _PARSED[url]
+    else:
+        chunks, names = collect_chunks(page, ROOT / "data" / "raw", warnings, results)
+        if reuse_parse:
+            _PARSED[url] = (chunks, names)
     tick("parse", t0)
 
     t0 = time.time()
@@ -163,6 +173,7 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
     tick("validate", t0)
     return PipelineResult(
         notice=page, variant=variant, n_chunks=len(chunks), candidates=cands, result=result, llm=stats,
-        jev_calls=scores.calls if scores else 0, filter_model=scores.model if scores else "", jev_scores=scores.scores if scores else {},
+        jev_calls=scores.calls if scores else 0, filter_model=scores.model if scores else "",
+        filter_tokens=scores.input_tokens if scores else 0, filter_cost_usd=scores.cost_usd if scores else 0.0, jev_scores=scores.scores if scores else {},
         timings=timings, warnings=warnings, files=names,
     )

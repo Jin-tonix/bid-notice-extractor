@@ -23,6 +23,8 @@ class JevScores(BaseModel):
     missing: list[str] = Field(default_factory=list)
     calls: int = 0
     model: str = ""
+    input_tokens: int = 0
+    cost_usd: float = 0.0
 
 
 def _prob(answer: object) -> float | None:
@@ -64,6 +66,12 @@ def score_jev(chunks: list[Chunk], notice_context: str, batch: int | None = None
             raise JevError("response is not valid JSON") from e
         if not isinstance(answers, list):
             answers = []
+        body = r.json()
+        try:
+            out.input_tokens += int((body.get("usage") or {}).get("input_tokens", 0))
+            out.cost_usd += float((body.get("provider_metadata") or {}).get("gateway", {}).get("cost", 0) or 0)
+        except (TypeError, ValueError):
+            pass
         for n, c in enumerate(part):
             a = answers[n] if n < len(answers) else None
             p = _prob(a) if isinstance(a, dict) and a.get("name") == c.chunk_id else None

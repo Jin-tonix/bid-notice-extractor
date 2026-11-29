@@ -78,3 +78,14 @@ def test_select_keeps_all_at_or_above_threshold_no_top_n():
     scores = {c.chunk_id: 0.1 * i for i, c in enumerate(chunks)}
     kept = select_jev(chunks, scores, threshold=0.3)
     assert [c.chunk_id for c in kept] == ["c3", "c4", "c5", "c6", "c7"]
+
+
+def test_usage_and_cost_are_accumulated():
+    def echo(url, headers=None, json=None, timeout=None):
+        r = _echo(url, headers, json, timeout)
+        r.json.return_value["usage"] = {"input_tokens": 100}
+        r.json.return_value["provider_metadata"] = {"gateway": {"cost": "0.000002"}}
+        return r
+    with patch("src.jev_filter.requests.post", side_effect=echo):
+        res = score_jev(_chunks(45), "ctx", batch=20, **ENV)
+    assert res.input_tokens == 300 and res.cost_usd == pytest.approx(0.000006)
