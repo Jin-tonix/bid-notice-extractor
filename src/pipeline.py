@@ -11,7 +11,7 @@ from typing import Callable
 from pydantic import BaseModel, Field
 
 from src.chunker import build_chunks
-from src.downloader import download_all
+from src.downloader import DownloadResult, download_all
 from src.evidence_validator import validate
 from src.fetcher import NoticePage, fetch_notice
 from src.jev_filter import JevError, JevScores, score_jev, select_jev
@@ -34,14 +34,16 @@ class PipelineResult(BaseModel):
     result: ExtractionResult
     llm: LLMStats
     jev_calls: int = 0
+    filter_model: str = ""
     jev_scores: dict[str, float] = Field(default_factory=dict)
     timings: dict[str, float] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
     files: list[str] = Field(default_factory=list)
 
 
-def collect_chunks(page: NoticePage, raw: Path, warnings: list[str]) -> tuple[list[Chunk], list[str]]:
-    results = download_all(page.attachments, raw)
+def collect_chunks(page: NoticePage, raw: Path, warnings: list[str],
+                   results: list[DownloadResult] | None = None) -> tuple[list[Chunk], list[str]]:
+    results = results if results is not None else download_all(page.attachments, raw)
     chunks: list[Chunk] = []
     names: list[str] = []
     idx = 0
@@ -87,6 +89,8 @@ def extract_per_chunk(chunks: list[Chunk], title: str) -> tuple[ExtractionResult
                 res, st = ExtractionResult.model_validate(d["result"]), LLMStats.model_validate(d["stats"])
             except (ValueError, KeyError):
                 res = st = None  # 깨진 캐시는 없는 것으로 본다
+        if res is not None:
+            total.cache_hits += 1
         if res is None or st is None:
             res, st = extract([c], title, batch_chars=10**9)
             for item in [*res.qualifications, *res.documents]:
@@ -112,7 +116,10 @@ def extract_per_chunk(chunks: list[Chunk], title: str) -> tuple[ExtractionResult
 
 
 def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = lambda s: None,
-                 k: int = 12, threshold: float | None = None) -> PipelineResult:
+                 k: int = 12, threshold: float | None = None,
+                 jev_scores: JevScores | None = None) -> PipelineResult:
+    if variant not in ("A", "B", "C", "H"):
+        raise ValueError(f"unknown variant: {variant}")
     timings: dict[str, float] = {}
     warnings: list[str] = []
 
@@ -124,9 +131,12 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
     page = fetch_notice(url)
     tick("fetch", t0)
     t0 = time.time()
-    chunks, names = collect_chunks(page, ROOT / "data" / "raw", warnings)
+    results = download_all(page.attachments, ROOT / "data" / "raw")
     tick("download", t0)
-    tick("parse", time.time())
+    t0 = time.time()
+    chunks, names = collect_chunks(page, ROOT / "data" / "raw", warnings, results)
+    t0 = time.time()
+    tick("parse", t0)
 
     t0 = time.time()
     scores: JevScores | None = None
@@ -137,12 +147,12 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
         thr = threshold if threshold is not None else float(os.environ.get("JEV_THRESHOLD", "0.5"))
         ctx = f"{page.title} / {page.agency} / {page.notice_no}"
         try:
-            scores = score_jev(cands, ctx)
+            scores = jev_scores or score_jev(cands, ctx)
             unscored = [c for c in cands if c.chunk_id in set(scores.missing)]
             cands = [c for c in cands if c in select_jev(cands, scores.scores, thr) or c in unscored]
             warnings += [f"jev gave no score for {m}; chunk kept unfiltered" for m in scores.missing]
         except JevError as e:
-            raise RuntimeError(f"Jev not available, variant {variant} not run: {e}") from e
+            raise RuntimeError(f"decision model not available, variant {variant} not run: {e}") from e
     tick("filter", t0)
 
     t0 = time.time()
@@ -153,6 +163,6 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
     tick("validate", t0)
     return PipelineResult(
         notice=page, variant=variant, n_chunks=len(chunks), candidates=cands, result=result, llm=stats,
-        jev_calls=scores.calls if scores else 0, jev_scores=scores.scores if scores else {},
+        jev_calls=scores.calls if scores else 0, filter_model=scores.model if scores else "", jev_scores=scores.scores if scores else {},
         timings=timings, warnings=warnings, files=names,
     )

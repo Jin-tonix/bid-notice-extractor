@@ -59,12 +59,22 @@ if r:
         st.json(r.timings)
         for w in r.warnings + r.llm.errors:
             st.warning(w)
-    q_rows = [{"항목": q.item, "구분": q.requirement_status, "근거 검증": q.verification_status,
-               "원문 인용": q.evidence_quote, "chunk": q.source_chunk_id} for q in quals]
-    d_rows = [{"서류": d.document_name, "구분": d.requirement_status, "제출 주체": d.submitted_by,
-               "근거 검증": d.verification_status, "원문 인용": d.evidence_quote, "chunk": d.source_chunk_id}
-              for d in docs]
     by_id = {c.chunk_id: c for c in r.candidates}
+
+    def where(cid: str) -> str:
+        c = by_id.get(cid)
+        if not c:
+            return "위치 없음"
+        s = c.source
+        pos = f"p.{s.page}" if s.page else (f"{s.sheet} {s.cell_range}" if s.sheet else s.file_type)
+        return f"{s.archive + ' > ' if s.archive else ''}{s.filename} / {pos}"
+
+    q_rows = [{"항목": q.item, "구분": q.requirement_status, "근거 검증": q.verification_status,
+               "원문 인용": q.evidence_quote, "chunk": q.source_chunk_id,
+               "위치": where(q.source_chunk_id)} for q in quals]
+    d_rows = [{"서류": d.document_name, "구분": d.requirement_status, "제출 주체": d.submitted_by,
+               "근거 검증": d.verification_status, "원문 인용": d.evidence_quote, "chunk": d.source_chunk_id,
+               "위치": where(d.source_chunk_id)} for d in docs]
     with tab[1]:
         st.dataframe(pd.DataFrame(q_rows), use_container_width=True) if q_rows else st.info("추출된 항목 없음")
     with tab[2]:
@@ -75,19 +85,17 @@ if r:
             st.error(f"근거 검증 실패 {len(failed)}개 - 직접 확인이 필요합니다")
             st.dataframe(pd.DataFrame(failed), use_container_width=True)
         for x in q_rows + d_rows:
-            c = by_id.get(x["chunk"])
-            loc = "위치 없음"
-            if c:
-                s = c.source
-                loc = f"{s.filename} / " + (f"p.{s.page}" if s.page else f"{s.sheet} {s.cell_range}" if s.sheet else s.file_type)
-            st.markdown(f"**{x.get('항목') or x.get('서류')}** [{x['근거 검증']}]  \n{loc}  \n> {x['원문 인용']}")
+            loc = x["위치"]
+            st.text(f"{x.get('항목') or x.get('서류')} [{x['근거 검증']}]\n{loc}\n> {x['원문 인용']}")
         gold = json.loads(GOLD.read_text(encoding="utf-8"))
         if gold.get("notice_no") != n.notice_no.split("-")[0]:
             st.info("이 공고에 대한 정답셋이 없어 정확도는 표시하지 않습니다.")
         elif gold["status"] == "reviewed":
+            st.caption(f"공고 1건, 정답 항목 {len(gold['qualifications']) + len(gold['documents'])}개 기준(n=1)")
             st.json(evaluate(gold, r.result, r.candidates).model_dump())
         else:
             st.info("정답셋이 아직 사람의 검토를 거치지 않아 정확도는 표시하지 않습니다.")
-    out = r.result.model_dump()
+    out = {"qualifications": [{**q.model_dump(), "location": where(q.source_chunk_id)} for q in quals],
+           "documents": [{**d.model_dump(), "location": where(d.source_chunk_id)} for d in docs]}
     st.download_button("JSON 다운로드", json.dumps(out, ensure_ascii=False, indent=1), "bidlens.json")
     st.download_button("CSV 다운로드", pd.DataFrame(q_rows + d_rows).to_csv(index=False), "bidlens.csv")

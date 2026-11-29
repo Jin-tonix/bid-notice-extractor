@@ -11,7 +11,7 @@ from src.parser import Sheet, hwpx_images, ocr_image, parse_hwp, parse_hwpx, par
 from src.schemas import Chunk, Source
 
 log = logging.getLogger(__name__)
-MIN_CHARS, MAX_CHARS = 500, 1000
+MAX_CHARS = 1000  # 청크 상한. 더 작은 청크는 의미 단위(항목·문단·행)를 지키려고 허용한다
 HEADING = re.compile(r"^\s*\d+\.\s+\S")
 ITEM = re.compile(r"^\s*(\d+\.|[가-힣]\.|\d+\)|※|⁕|-)\s*")
 

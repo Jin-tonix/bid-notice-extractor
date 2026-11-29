@@ -1,4 +1,4 @@
-# Jev(Noul) 필터 테스트 (HTTP는 가짜)
+# 판단 모델(Noul/predicate) 필터 테스트: Vercel /v1/decisions 형식, HTTP는 가짜
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -12,7 +12,7 @@ def _chunks(n: int) -> list[Chunk]:
             for i in range(n)]
 
 
-def _ok(answers: dict):
+def _ok(answers: list):
     r = MagicMock()
     r.status_code = 200
     r.json.return_value = {"answers": answers}
@@ -20,26 +20,39 @@ def _ok(answers: dict):
 
 
 def _echo(url, headers=None, json=None, timeout=None):
-    return _ok({qid: {"noul": 0.9} for qid in json["questions"]})
+    return _ok([{"type": "predicate", "name": q["name"], "probability": 0.9} for q in json["questions"]])
 
 
-ENV = dict(base="http://x", key="k")
+ENV = dict(base="http://x/v1", key="k", model="liquid/d1.2")
 
 
-def test_batches_of_25_and_scores_by_chunk_id():
+def test_batches_and_scores_by_chunk_id():
     with patch("src.jev_filter.requests.post", side_effect=_echo) as p:
-        res = score_jev(_chunks(60), "ctx", batch=25, **ENV)
+        res = score_jev(_chunks(45), "ctx", batch=20, **ENV)
     assert p.call_count == 3 and res.calls == 3
-    sizes = [len(c.kwargs["json"]["questions"]) for c in p.call_args_list]
-    assert sizes == [25, 25, 10] and len(res.scores) == 60 and not res.missing
+    assert p.call_args_list[0].args[0] == "http://x/v1/decisions"
+    body = p.call_args_list[0].kwargs["json"]
+    assert body["model"] == "liquid/d1.2" and body["input"] == "ctx"
+    assert [len(c.kwargs["json"]["questions"]) for c in p.call_args_list] == [20, 20, 5]
+    assert len(res.scores) == 45 and not res.missing
 
 
-def test_missing_answers_are_reported_not_scored():
+def test_missing_or_misnamed_answers_are_reported_not_scored():
     def part(url, headers=None, json=None, timeout=None):
-        return _ok({qid: {"noul": 0.8} for qid in list(json["questions"])[:-2]})
+        qs = json["questions"]
+        ans = [{"type": "predicate", "name": q["name"], "probability": 0.8} for q in qs[:-2]]
+        return _ok(ans)
     with patch("src.jev_filter.requests.post", side_effect=part):
-        res = score_jev(_chunks(10), "ctx", batch=25, **ENV)
+        res = score_jev(_chunks(10), "ctx", batch=20, **ENV)
     assert len(res.missing) == 2 and all(m not in res.scores for m in res.missing)
+
+
+def test_refusal_bool_nan_and_non_dict_answers_not_scored():
+    answers = [{"type": "refusal", "name": "c0"}, {"type": "predicate", "name": "c1", "probability": True},
+               {"type": "predicate", "name": "c2", "probability": float("nan")}, "junk"]
+    with patch("src.jev_filter.requests.post", return_value=_ok(answers)):
+        res = score_jev(_chunks(4), "ctx", batch=20, **ENV)
+    assert res.scores == {} and sorted(res.missing) == ["c0", "c1", "c2", "c3"]
 
 
 def test_auth_error_raises_and_gives_no_scores():
@@ -48,11 +61,20 @@ def test_auth_error_raises_and_gives_no_scores():
     r.text = "Free tier users do not have access"
     with patch("src.jev_filter.requests.post", return_value=r):
         with pytest.raises(JevError):
-            score_jev(_chunks(3), "ctx", batch=25, **ENV)
+            score_jev(_chunks(3), "ctx", batch=20, **ENV)
+
+
+def test_bad_json_is_jev_error():
+    r = MagicMock()
+    r.status_code = 200
+    r.json.side_effect = ValueError("no json")
+    with patch("src.jev_filter.requests.post", return_value=r):
+        with pytest.raises(JevError):
+            score_jev(_chunks(1), "ctx", **ENV)
 
 
 def test_select_keeps_all_at_or_above_threshold_no_top_n():
     chunks = _chunks(8)
-    scores = {c.chunk_id: 0.1 * i for i, c in enumerate(chunks)}  # 0.0 .. 0.7
+    scores = {c.chunk_id: 0.1 * i for i, c in enumerate(chunks)}
     kept = select_jev(chunks, scores, threshold=0.3)
     assert [c.chunk_id for c in kept] == ["c3", "c4", "c5", "c6", "c7"]

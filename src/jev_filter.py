@@ -1,4 +1,5 @@
-# Jev(TypeSafe) Noul 점수로 관련 청크를 거른다. 점수가 없으면 점수를 만들지 않는다.
+# 판단 모델(Jev 또는 같은 방식의 무료 판단 모델)의 predicate(Noul) 확률로 관련 청크를 거른다.
+# Vercel AI Gateway 통합 Decisions API: POST {base}/decisions. 점수가 없으면 점수를 만들지 않는다.
 import os
 
 import requests
@@ -8,7 +9,9 @@ from src.schemas import Chunk
 
 QUESTION = ("Does this chunk contain an explicit participation qualification or a required "
             "submission document for this tender?")
-MODEL = "typesafe-ai/jev"
+DEFAULT_BASE = "https://ai-gateway.vercel.sh/v1"
+DEFAULT_MODEL = "liquid/d1.2"  # 무료 구간에서 동작하는 경량 판단 모델. 유료 크레딧이 있으면 typesafe-ai/jev
+MAX_INSTRUCTIONS = 2000
 
 
 class JevError(RuntimeError):
@@ -19,24 +22,36 @@ class JevScores(BaseModel):
     scores: dict[str, float] = Field(default_factory=dict)
     missing: list[str] = Field(default_factory=list)
     calls: int = 0
+    model: str = ""
+
+
+def _prob(answer: object) -> float | None:
+    if not isinstance(answer, dict) or answer.get("type") != "predicate":
+        return None
+    p = answer.get("probability")
+    if isinstance(p, bool) or not isinstance(p, (int, float)) or p != p or not 0 <= p <= 1:
+        return None
+    return float(p)
 
 
 def score_jev(chunks: list[Chunk], notice_context: str, batch: int | None = None,
-              base: str | None = None, key: str | None = None, timeout: int = 60) -> JevScores:
-    base = (base or os.environ.get("JEV_BASE_URL", "")).rstrip("/")
-    key = key or os.environ.get("JEV_API_KEY", "")
-    batch = batch or int(os.environ.get("JEV_BATCH", "25"))
-    if not base or not key:
-        raise JevError("JEV_BASE_URL / JEV_API_KEY not set")
-    out = JevScores()
+              base: str | None = None, key: str | None = None, model: str | None = None,
+              timeout: int = 90) -> JevScores:
+    base = (base or os.environ.get("DECISION_BASE_URL", DEFAULT_BASE)).rstrip("/")
+    key = key or os.environ.get("AI_GATEWAY_API_KEY") or os.environ.get("JEV_API_KEY", "")
+    model = model or os.environ.get("DECISION_MODEL", DEFAULT_MODEL)
+    batch = batch or int(os.environ.get("JEV_BATCH", "20"))
+    if not key:
+        raise JevError("AI_GATEWAY_API_KEY / JEV_API_KEY not set")
+    out = JevScores(model=model)
     for i in range(0, len(chunks), batch):
         part = chunks[i:i + batch]
-        questions = {c.chunk_id: {"type": "noul", "instructions": f"{QUESTION}\n\nChunk:\n{c.text}"}
-                     for c in part}
+        questions = [{"type": "predicate", "name": c.chunk_id,
+                      "instructions": f"{QUESTION}\n\nChunk:\n{c.text}"[:MAX_INSTRUCTIONS]} for c in part]
         try:
-            r = requests.post(f"{base}/v1/systemone",
+            r = requests.post(f"{base}/decisions",
                               headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-                              json={"state": {"tender": notice_context}, "model": MODEL, "questions": questions},
+                              json={"model": model, "input": notice_context, "questions": questions},
                               timeout=timeout)
         except requests.RequestException as e:
             raise JevError(f"request failed: {type(e).__name__}") from e
@@ -44,21 +59,21 @@ def score_jev(chunks: list[Chunk], notice_context: str, batch: int | None = None
         if r.status_code != 200:
             raise JevError(f"HTTP {r.status_code}: {r.text[:160]}")
         try:
-            answers = r.json().get("answers", {})
+            answers = r.json().get("answers", [])
         except (ValueError, AttributeError) as e:
             raise JevError("response is not valid JSON") from e
-        if not isinstance(answers, dict):
-            answers = {}
-        for c in part:
-            entry = answers.get(c.chunk_id)
-            noul = entry.get("noul") if isinstance(entry, dict) else None
-            if isinstance(noul, (int, float)) and not isinstance(noul, bool) and noul == noul:
-                out.scores[c.chunk_id] = float(noul)
-            else:
+        if not isinstance(answers, list):
+            answers = []
+        for n, c in enumerate(part):
+            a = answers[n] if n < len(answers) else None
+            p = _prob(a) if isinstance(a, dict) and a.get("name") == c.chunk_id else None
+            if p is None:
                 out.missing.append(c.chunk_id)
+            else:
+                out.scores[c.chunk_id] = p
     return out
 
 
 def select_jev(chunks: list[Chunk], scores: dict[str, float], threshold: float) -> list[Chunk]:
-    """임계값 이상인 청크를 전부 유지한다(Top-N 없음). 점수 없는 청크는 제외한다."""
+    """임계값 이상인 청크를 전부 유지한다(Top-N 없음). 점수 없는 청크는 여기서 제외한다."""
     return [c for c in chunks if scores.get(c.chunk_id, -1.0) >= threshold]

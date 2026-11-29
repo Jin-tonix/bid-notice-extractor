@@ -54,6 +54,11 @@ def _hwp_para_text(raw: bytes) -> str:
     return "".join(chars).strip()
 
 
+def _section_key(name: str) -> int:
+    m = re.search(r"(\d+)$", name)
+    return int(m.group(1)) if m else 0
+
+
 def parse_hwp(path: Path) -> list[str]:
     """HWP 5.x 본문 문단 목록. 암호화 문서는 ValueError."""
     ole = olefile.OleFileIO(str(path))
@@ -62,7 +67,7 @@ def parse_hwp(path: Path) -> list[str]:
         if flags & 2:
             raise ValueError("encrypted HWP")
         paras: list[str] = []
-        sections = sorted((s for s in ole.listdir() if s[0] == "BodyText"), key=lambda s: s[-1])
+        sections = sorted((s for s in ole.listdir() if s[0] == "BodyText"), key=lambda s: _section_key(s[-1]))
         for name in sections:
             data = ole.openstream(name).read()
             if flags & 1:

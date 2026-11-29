@@ -4,7 +4,10 @@ import json
 import time
 from pathlib import Path
 
+import requests
 from dotenv import load_dotenv
+
+from src.jev_filter import JevScores
 
 from src.evaluator import evaluate
 from src.pipeline import run_pipeline
@@ -25,11 +28,14 @@ def main() -> None:
     rows = []
     for v in a.variants.split(","):
         thrs = [float(t) for t in a.thresholds.split(",")] if v in ("B", "C") else [None]
+        shared = None  # 임계값마다 Jev를 다시 부르지 않도록 첫 점수를 재사용한다
         for thr in thrs:
             t0 = time.time()
             try:
-                r = run_pipeline(URL, v, k=a.k, threshold=thr)
-            except RuntimeError as e:
+                r = run_pipeline(URL, v, k=a.k, threshold=thr, jev_scores=shared)
+                if v in ("B", "C") and shared is None:
+                    shared = JevScores(scores=r.jev_scores, calls=0, model=r.filter_model)
+            except (RuntimeError, ValueError, requests.RequestException) as e:
                 rows.append({"variant": v, "threshold": thr, "status": "not run", "reason": str(e)})
                 print(v, thr, "NOT RUN:", e)
                 break
@@ -37,7 +43,8 @@ def main() -> None:
             rows.append({
                 "variant": v, "threshold": thr, "status": "ok",
                 "gold_status": gold["status"], "n_chunks": r.n_chunks, "n_candidates": len(r.candidates),
-                "metrics": m.model_dump(), "llm": r.llm.model_dump(), "jev_calls": r.jev_calls,
+                "metrics": m.model_dump(), "llm": r.llm.model_dump(), "jev_calls": r.jev_calls, "filter_model": r.filter_model, "jev_missing": r.warnings,
+                "candidate_ids": [c.chunk_id for c in r.candidates], "items": r.result.model_dump(),
                 "timings": r.timings, "wall_seconds": round(time.time() - t0, 1),
             })
             print(v, thr, f"P={m.precision:.2f} R={m.recall:.2f} F1={m.f1:.2f} cand_recall={m.candidate_recall:.2f}"

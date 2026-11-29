@@ -30,6 +30,7 @@ class LLMStats(BaseModel):
     completion_tokens: int = 0
     seconds: float = 0.0
     errors: list[str] = Field(default_factory=list)
+    cache_hits: int = 0
 
 
 def _schema() -> dict:

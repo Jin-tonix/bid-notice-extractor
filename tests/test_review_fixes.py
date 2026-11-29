@@ -10,7 +10,6 @@ from src.downloader import download_all
 from src.evaluator import evaluate
 from src.evidence_validator import validate
 from src.fetcher import AttachmentLink
-from src.jev_filter import JevError, score_jev
 from src.llm_extractor import LLMStats
 from src.schemas import Chunk, ExtractionResult, Qualification, Source
 from src.ziputil import extract_zip
@@ -102,25 +101,6 @@ def test_verified_required_for_true_positive():
                       verification_status="failed")
     m = evaluate(gold, ExtractionResult(qualifications=[q]), [])
     assert m.tp == 0
-
-
-def test_jev_non_dict_answers_and_bool_rejected():
-    r = MagicMock()
-    r.status_code = 200
-    r.json.return_value = {"answers": {"c1": {"noul": True}, "c2": {"noul": float("nan")}}}
-    chunks = [_chunk("c1"), _chunk("c2")]
-    with patch("src.jev_filter.requests.post", return_value=r):
-        res = score_jev(chunks, "ctx", base="http://x", key="k")
-    assert res.scores == {} and sorted(res.missing) == ["c1", "c2"]
-
-
-def test_jev_bad_json_is_jev_error():
-    r = MagicMock()
-    r.status_code = 200
-    r.json.side_effect = ValueError("no json")
-    with patch("src.jev_filter.requests.post", return_value=r):
-        with pytest.raises(JevError):
-            score_jev([_chunk()], "ctx", base="http://x", key="k")
 
 
 def test_validator_rejects_very_short_quote():

@@ -36,7 +36,7 @@ def _overlap(a: str, b: str) -> int:
 
 def _matches(pred: str, gold: str) -> bool:
     short = min(len(_n(pred)), len(_n(gold)))
-    return short > 0 and _overlap(pred, gold) >= max(min(6, short), int(short * 0.6))
+    return short > 0 and _overlap(pred, gold) >= max(min(8, short), int(short * 0.6))
 
 
 def evaluate(gold: dict, result: ExtractionResult, candidates: list[Chunk],

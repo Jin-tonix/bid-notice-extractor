@@ -1,5 +1,6 @@
 # 공고 페이지 수집: 메타데이터와 첨부파일 링크 추출
 import re
+from pathlib import Path
 
 import requests
 from bs4 import BeautifulSoup
@@ -53,7 +54,16 @@ def parse_notice(html: str) -> NoticePage:
     )
 
 
-def fetch_notice(url: str, timeout: int = 30) -> NoticePage:
-    r = requests.get(url, headers=UA, timeout=timeout)
-    r.raise_for_status()
-    return parse_notice(r.text)
+def fetch_notice(url: str, timeout: int = 30, cache_dir: Path | None = None) -> NoticePage:
+    cache = (cache_dir or Path(__file__).resolve().parent.parent / "data" / "raw") / (
+        re.sub(r"\W+", "_", url)[-60:] + ".html")
+    try:
+        r = requests.get(url, headers=UA, timeout=timeout)
+        r.raise_for_status()
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(r.text, encoding="utf-8")
+        return parse_notice(r.text)
+    except requests.RequestException:
+        if cache.exists():  # 네트워크가 없으면 저장해 둔 공고 페이지로 오프라인 실행한다
+            return parse_notice(cache.read_text(encoding="utf-8"))
+        raise

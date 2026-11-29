@@ -44,7 +44,7 @@ def test_xlsx_chunk_range_and_header_repeated(tmp_path):
 
 
 def test_unsupported_suffix_returns_empty(tmp_path):
-    f = tmp_path / "x.hwp"
+    f = tmp_path / "x.xyz"
     f.write_bytes(b"x")
     assert build_chunks(f, 1) == []
 
@@ -54,7 +54,7 @@ def test_real_pdf_chunks():
     chunks = build_chunks(Path(PDFS[0]), 1)
     assert chunks and all(c.source.page and c.source.page >= 1 for c in chunks)
     assert len({c.chunk_id for c in chunks}) == len(chunks)
-    assert max(len(c.text) for c in chunks) <= 1300
+    assert max(len(c.text) for c in chunks) <= 1000
     assert any("견적제출자격" in c.text for c in chunks)
 
 
@@ -65,7 +65,7 @@ def test_real_xlsx_chunks():
     assert len({c.chunk_id for c in chunks}) == len(chunks)
 
 
-EX = list((RAW.parent / "raw_ex").glob("*/*"))
+EX = list((RAW.parent / "extracted").glob("*/*"))
 
 
 @pytest.mark.skipif(not EX, reason="zip not extracted")
