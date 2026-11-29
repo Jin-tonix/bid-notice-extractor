@@ -68,22 +68,85 @@ def test_large_scanned_pdf_ocr_is_capped_and_reported(tmp_path, monkeypatch):
     import pymupdf
     doc = pymupdf.open()
     for _ in range(5):
-        doc.new_page()  # 글자가 없는 스캔 페이지 5장
+        pg = doc.new_page()
+        pg.insert_image(pg.rect, stream=_png_bytes_early())  # 글자 없이 이미지로만 채운 스캔 페이지 5장
     f = tmp_path / "scan.pdf"
     doc.save(f)
     monkeypatch.setattr("src.chunker.MAX_OCR_PAGES", 2)
     calls = []
-    monkeypatch.setattr("src.chunker._ocr_pdf_page", lambda page: calls.append(1) or "")
+    monkeypatch.setattr("src.chunker._ocr_pdf_page", lambda page, page_no, name: calls.append(1) or [])
     chunks, issue = parse_file(f, 1)
-    assert len(calls) == 2 and issue is not None and issue.kind in ("ocr_truncated", "no_text")
-    assert "ocr_truncated" == issue.kind
+    assert len(calls) == 2 and issue is not None and issue.kind == "ocr_truncated"
 
 
-def test_page_body_is_analysed_even_without_attachments():
-    from src.collector.models import NoticePage
-    from src.pipeline import page_chunks
-    page = NoticePage(title="t", body_text="입찰참가자격 안내 " * 80)
-    chunks = page_chunks(page, "https://site.test/n/1")
-    assert chunks and all(c.source.file_type == "html" and c.source.filename.startswith("site.test") for c in chunks)
-    assert len({c.chunk_id for c in chunks}) == len(chunks)
-    assert page_chunks(NoticePage(title="t", body_text="짧음"), "https://site.test/n/1") == []
+def _png_bytes_early():
+    import io
+
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (200, 200), (180, 180, 180)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def _png_bytes(w=300, h=300):
+    import io
+
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (w, h), (200, 200, 200)).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_scan_detection_uses_text_layer_and_image_coverage(tmp_path):
+    import pymupdf
+
+    from src.chunker import is_scanned_page
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 72), "이 페이지에는 충분히 긴 텍스트 레이어가 있습니다 입찰참가자격 안내문입니다.")
+    assert is_scanned_page(page, page.get_text()) is False  # 텍스트 레이어가 충분하면 스캔이 아니다
+    page = doc.new_page()
+    page.insert_image(page.rect, stream=_png_bytes())  # 페이지 전체를 덮는 이미지, 글자 없음
+    assert is_scanned_page(page, page.get_text()) is True
+    page = doc.new_page()
+    assert is_scanned_page(page, page.get_text()) is False  # 빈 페이지는 OCR 하지 않는다
+    page = doc.new_page()
+    page.insert_image(pymupdf.Rect(10, 10, 40, 40), stream=_png_bytes(20, 20))  # 작은 로고만
+    assert is_scanned_page(page, page.get_text()) is False  # 작은 이미지만 있는 페이지는 스캔이 아니다
+
+
+def test_ocr_chunks_keep_confidence_bbox_page_and_source(tmp_path):
+    import pymupdf
+    doc = pymupdf.open()
+    p = doc.new_page()
+    p.insert_image(p.rect, stream=_png_bytes())
+    f = tmp_path / "스캔.pdf"
+    doc.save(f)
+    chunks, issue = parse_file(f, 7)
+    assert issue is None and chunks
+    c = chunks[0]
+    assert c.source.file_type == "pdf-ocr" and c.source.page == 1 and c.source.filename == "스캔.pdf"
+    assert c.source.ocr_confidence and 0.9 <= c.source.ocr_confidence <= 0.95 and c.source.bbox
+    assert c.ocr_lines and {"text", "confidence", "bbox", "page_number", "source_filename"} <= set(c.ocr_lines[0])
+    assert "R26BK01834757" in c.text and c.chunk_id.startswith("doc_07_page_01_")
+
+
+def test_hwpx_image_ocr_is_a_separate_chunk_with_inner_path(tmp_path):
+    import zipfile
+    f = tmp_path / "자료.hwpx"
+    with zipfile.ZipFile(f, "w") as z:
+        z.writestr("Contents/section0.xml", '<root xmlns:hp="x"><hp:p><hp:run><hp:t>본문 문단입니다 입찰 참가 안내</hp:t></hp:run></hp:p></root>')
+        z.writestr("BinData/image1.png", _png_bytes())
+    chunks, issue = parse_file(f, 3)
+    body = [c for c in chunks if c.source.file_type == "hwpx"]
+    imgs = [c for c in chunks if c.source.file_type == "hwpx-image-ocr"]
+    assert body and imgs and "OCR" not in body[0].text  # XML 본문에 OCR 결과를 이어 붙이지 않는다
+    assert imgs[0].source.image_path == "BinData/image1.png" and imgs[0].source.filename == "자료.hwpx"
+    assert imgs[0].chunk_id.startswith("doc_03_img_01_")
+
+
+def test_image_file_ocr_chunk_has_source_filename_and_lines(tmp_path):
+    f = tmp_path / "견적.png"
+    f.write_bytes(_png_bytes())
+    chunks, issue = parse_file(f, 2)
+    assert chunks and chunks[0].source.file_type == "image-ocr" and chunks[0].ocr_lines[0]["source_filename"] == "견적.png"

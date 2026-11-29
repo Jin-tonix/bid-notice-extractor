@@ -113,6 +113,7 @@ def test_paddle_engine_is_configured_explicitly_for_korean_ppocrv5_on_cpu(monkey
     assert captured["text_detection_model_name"] == "PP-OCRv5_mobile_det"
     assert captured["text_recognition_model_name"] == "korean_PP-OCRv5_mobile_rec"
     assert captured["device"] == "cpu" and captured["use_doc_orientation_classify"] is False
+    assert captured["text_recognition_batch_size"] == 1
     monkeypatch.setattr(ocr, "_ENGINE", None)
 
 

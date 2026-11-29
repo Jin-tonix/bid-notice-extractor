@@ -30,6 +30,7 @@ DET_MODEL = "PP-OCRv5_mobile_det"
 REC_MODEL = "korean_PP-OCRv5_mobile_rec"
 MIN_CONFIDENCE = float(os.environ.get("OCR_MIN_CONFIDENCE", "0.3"))
 IOU_DEDUPE = 0.85
+REC_BATCH = int(os.environ.get("OCR_REC_BATCH", "1"))
 _ENGINE: Any = None
 _LOCK = threading.Lock()
 
@@ -112,6 +113,7 @@ def get_paddle_engine() -> Any:
                 text_detection_model_name=DET_MODEL,
                 text_recognition_model_name=REC_MODEL,
                 use_doc_orientation_classify=False, use_doc_unwarping=False, use_textline_orientation=False,
+                text_recognition_batch_size=REC_BATCH,  # 긴 문장 줄이 많은 공고문은 배치를 키우면 오히려 느리다(실측: 1이 가장 빠름)
                 device=_device())
         return _ENGINE
 
@@ -220,33 +222,11 @@ def row_text(row: list[OcrLine]) -> str:
 
 
 # ----------------------------------------------------------------- 엔진 실행
-def recognize(img: Any, page_number: int = 1, source_filename: str = "", image_path: str | None = None,
-              engine: str | None = None) -> list[OcrLine]:
-    """이미지 하나를 OCR 한다. 기본은 PaddleOCR(OCR_ENGINE=vision 이면 비교용 Apple Vision). 결과는 중복 제거 후 반환한다."""
+def recognize(img: Any, page_number: int = 1, source_filename: str = "", image_path: str | None = None) -> list[OcrLine]:
+    """이미지 하나를 PaddleOCR(PP-OCRv5 한국어)로 읽는다. 텍스트·신뢰도·좌표는 그대로 두고 겹치는 중복만 지운다."""
     arr = normalize_image(img)
-    which = (engine or os.environ.get("OCR_ENGINE", "paddle")).lower()
-    if which == "vision":
-        lines = _recognize_vision(arr, page_number, source_filename, image_path)
-    else:
-        results = get_paddle_engine().predict(arr)
-        lines = parse_predict(results, page_number, source_filename, image_path)
-    return dedupe_lines(lines)
-
-
-def _recognize_vision(arr: np.ndarray, page_number: int, source_filename: str, image_path: str | None) -> list[OcrLine]:
-    """macOS 전용 비교용 엔진(Apple Vision, ocrmac 선택 의존성). 서버 배포용이 아니다."""
-    from ocrmac import ocrmac
-    from PIL import Image
-
-    h, w = arr.shape[:2]
-    res = ocrmac.OCR(Image.fromarray(arr[:, :, ::-1]), language_preference=["ko-KR", "en-US"]).recognize()
-    out = []
-    for text, conf, (x, y, bw, bh) in res:  # Vision 좌표: 0~1, 원점은 왼쪽 아래
-        if text.strip():
-            out.append(OcrLine(text=text.strip(), confidence=float(conf),
-                               bbox=[x * w, (1 - y - bh) * h, (x + bw) * w, (1 - y) * h], page_number=page_number,
-                               source_filename=source_filename, image_path=image_path))
-    return out
+    results = get_paddle_engine().predict(arr)
+    return dedupe_lines(parse_predict(results, page_number, source_filename, image_path))
 
 
 def lines_to_rows(lines: list[OcrLine]) -> list[tuple[str, list[OcrLine]]]:

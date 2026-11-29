@@ -19,12 +19,16 @@ class Source(BaseModel):
     cell_range: str | None = None
     section: str | None = None
     archive: str | None = None
+    image_path: str | None = None  # HWPX 안 이미지의 내부 경로 등(OCR 근거 추적용)
+    ocr_confidence: float | None = None  # OCR chunk 의 평균 신뢰도
+    bbox: list[float] | None = None  # OCR chunk 가 차지하는 영역 [x_min, y_min, x_max, y_max]
 
 
 class Chunk(BaseModel):
     chunk_id: str
     text: str
     source: Source
+    ocr_lines: list[dict] | None = None  # OCR 줄 단위 text·confidence·bbox·page_number·source_filename(좌표와 신뢰도 보존)
 
 
 class Qualification(BaseModel):

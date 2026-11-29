@@ -1,1 +1,3 @@
-playwright
+# 선택 의존성: JS 로 그려지는 페이지(예: K-water 전자조달 SPA)를 수집할 때만 필요하다. 일반 HTTP 수집으로 충분하면 설치하지 않는다.
+# 번들 브라우저가 없으면 설치된 Chrome 을 쓴다(PLAYWRIGHT_CHANNEL, 기본 chrome).
+playwright==1.65.2

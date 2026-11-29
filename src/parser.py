@@ -104,15 +104,6 @@ def parse_hwpx(path: Path) -> list[str]:
     return paras
 
 
-def ocr_image(path: Path) -> list[str]:
-    """Apple Vision OCR (ko/en). 위에서 아래 순서의 텍스트 줄."""
-    from ocrmac import ocrmac
-
-    res = ocrmac.OCR(str(path), language_preference=["ko-KR", "en-US"]).recognize()
-    res = sorted(res, key=lambda r: (-round(r[2][1] + r[2][3], 2), r[2][0]))
-    return [r[0] for r in res if r[0].strip()]
-
-
 def hwpx_images(path: Path) -> list[tuple[str, bytes]]:
     """HWPX 안에 삽입된 그림(BinData). 텍스트 없이 그림만 있는 문서가 있다."""
     out: list[tuple[str, bytes]] = []

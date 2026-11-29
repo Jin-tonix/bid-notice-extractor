@@ -2,18 +2,18 @@
 import logging
 import os
 import re
-import tempfile
 from pathlib import Path
 
 import pymupdf
 from openpyxl.utils import get_column_letter
 
 from src.collector.models import Issue
-from src.parser import Sheet, hwpx_images, ocr_image, parse_hwp, parse_hwpx, parse_xlsx
+from src.ocr import OcrLine, lines_to_rows, recognize
+from src.parser import Sheet, hwpx_images, parse_hwp, parse_hwpx, parse_xlsx
 from src.schemas import Chunk, Source
 
 log = logging.getLogger(__name__)
-MAX_OCR_PAGES = int(os.environ.get("MAX_OCR_PAGES", "20"))  # 스캔 PDF 한 파일에서 OCR 할 최대 페이지 수
+MAX_OCR_PAGES = int(os.environ.get("MAX_OCR_PAGES", "10"))  # 스캔 PDF 한 파일에서 OCR 할 최대 페이지 수
 MAX_CHARS = 1000  # 청크 상한. 더 작은 청크는 의미 단위(항목·문단·행)를 지키려고 허용한다
 HEADING = re.compile(r"^\s*\d+\.\s+\S")
 ITEM = re.compile(r"^\s*(\d+\.|[가-힣]\.|\d+\)|※|⁕|-)\s*")
@@ -67,6 +67,52 @@ def _units(lines: list[str], section: str | None) -> tuple[list[tuple[str | None
     return units, section
 
 
+def is_scanned_page(page: "pymupdf.Page", text: str) -> bool:
+    """텍스트 레이어가 거의 없고(20자 미만) 페이지의 상당 부분을 이미지가 덮고 있을 때만 스캔 페이지로 본다.
+    빈 페이지나 작은 로고만 있는 페이지는 OCR 하지 않는다."""
+    if len(text.strip()) >= 20:
+        return False
+    rect = page.rect
+    area = max(1.0, rect.get_area())
+    covered = 0.0
+    for info in page.get_image_info():
+        r = pymupdf.Rect(info["bbox"]) & rect
+        covered += max(0.0, r.get_area())
+    return covered / area >= 0.3
+
+
+def _ocr_chunks(lines: list[OcrLine], path: Path, doc_idx: int, kind: str, archive: str | None, id_prefix: str,
+                page: int | None = None, image_path: str | None = None) -> list[Chunk]:
+    """OCR 줄을 읽기 순서(줄 묶기, 먼 칸은 ' | ')로 이어 chunk 로 만든다. 신뢰도·좌표·출처는 chunk 에 그대로 남긴다."""
+    chunks: list[Chunk] = []
+    buf: list[tuple[str, list[OcrLine]]] = []
+    size = 0
+
+    def flush() -> None:
+        nonlocal buf, size
+        if not buf:
+            return
+        used = [ln for _, row in buf for ln in row]
+        xs0, ys0 = min(ln.bbox[0] for ln in used), min(ln.bbox[1] for ln in used)
+        xs1, ys1 = max(ln.bbox[2] for ln in used), max(ln.bbox[3] for ln in used)
+        chunks.append(Chunk(
+            chunk_id=f"doc_{doc_idx:02d}_{id_prefix}_{len(chunks) + 1:03d}",
+            text="\n".join(t for t, _ in buf),
+            source=Source(filename=path.name, file_type=kind, page=page, archive=archive, image_path=image_path,
+                          ocr_confidence=round(sum(ln.confidence for ln in used) / len(used), 3),
+                          bbox=[xs0, ys0, xs1, ys1]),
+            ocr_lines=[ln.model_dump(exclude_none=True) for ln in used]))
+        buf, size = [], 0
+
+    for text, row in lines_to_rows(lines):
+        if buf and size + len(text) > MAX_CHARS:
+            flush()
+        buf.append((text, row))
+        size += len(text) + 1
+    flush()
+    return chunks
+
+
 def _pdf_chunks(path: Path, doc_idx: int, archive: str | None) -> tuple[list[Chunk], int]:
     out: list[Chunk] = []
     ocr_done = skipped = 0
@@ -74,18 +120,18 @@ def _pdf_chunks(path: Path, doc_idx: int, archive: str | None) -> tuple[list[Chu
     with pymupdf.open(path) as doc:
         for page_no, page in enumerate(doc, start=1):
             text = page.get_text()
-            kind = "pdf"
-            if len(text.strip()) < 20 and ocr_done >= MAX_OCR_PAGES:
-                skipped += 1  # 페이지 수가 많은 스캔 PDF 는 앞쪽만 OCR 하고 나머지는 건너뛴 사실을 알린다
-                continue
-            if len(text.strip()) < 20:  # 스캔 페이지에만 OCR
+            if is_scanned_page(page, text):
+                if ocr_done >= MAX_OCR_PAGES:
+                    skipped += 1  # 페이지 수가 많은 스캔 PDF 는 앞쪽만 OCR 하고 나머지는 건너뛴 사실을 알린다
+                    continue
                 ocr_done += 1
-                kind = "pdf-ocr"
                 try:
-                    text = _ocr_pdf_page(page)
+                    lines = _ocr_pdf_page(page, page_no, path.name)
                 except Exception as e:  # OCR 실패가 다른 페이지를 버리지 않게 한다
                     log.error("OCR failed on page %s of %s: %s", page_no, path.name, e)
-                    text = ""
+                    continue
+                out += _ocr_chunks(lines, path, doc_idx, "pdf-ocr", archive, f"page_{page_no:02d}", page=page_no)
+                continue
             if not text.strip():
                 log.warning("no text on page %s of %s", page_no, path.name)
                 continue
@@ -94,17 +140,14 @@ def _pdf_chunks(path: Path, doc_idx: int, archive: str | None) -> tuple[list[Chu
                 out.append(Chunk(
                     chunk_id=f"doc_{doc_idx:02d}_page_{page_no:02d}_{n:03d}",
                     text=body,
-                    source=Source(filename=path.name, file_type=kind, page=page_no,
-                                  section=sec, archive=archive),
+                    source=Source(filename=path.name, file_type="pdf", page=page_no, section=sec, archive=archive),
                 ))
     return out, skipped
 
 
-def _ocr_pdf_page(page: "pymupdf.Page") -> str:
-    with tempfile.TemporaryDirectory() as d:
-        img = Path(d) / "p.png"
-        page.get_pixmap(dpi=200).save(img)
-        return "\n".join(ocr_image(img))
+def _ocr_pdf_page(page: "pymupdf.Page", page_no: int, filename: str) -> list[OcrLine]:
+    pix = page.get_pixmap(dpi=200)
+    return recognize(pix.tobytes("png"), page_number=page_no, source_filename=filename)
 
 
 def _lines_chunks(lines: list[str], path: Path, doc_idx: int, kind: str,
@@ -118,16 +161,16 @@ def _lines_chunks(lines: list[str], path: Path, doc_idx: int, kind: str,
 
 
 def _hwpx_chunks(path: Path, doc_idx: int, archive: str | None) -> list[Chunk]:
-    lines = parse_hwpx(path)
-    for name, data in hwpx_images(path):
-        with tempfile.TemporaryDirectory() as d:
-            img = Path(d) / Path(name).name
-            img.write_bytes(data)
-            try:
-                lines += ocr_image(img)
-            except Exception as e:
-                log.error("OCR failed for %s in %s: %s", name, path.name, e)
-    return _lines_chunks(lines, path, doc_idx, "hwpx", archive, "body")
+    """XML 본문은 본문대로, 안에 든 이미지는 이미지별로 OCR 해서 별도 chunk 로 만든다(본문에 이어 붙이지 않는다)."""
+    chunks = _lines_chunks(parse_hwpx(path), path, doc_idx, "hwpx", archive, "body")
+    for k, (name, data) in enumerate(hwpx_images(path), start=1):
+        try:
+            lines = recognize(data, source_filename=path.name, image_path=name)
+        except Exception as e:  # noqa: BLE001 - 이미지 하나의 OCR 실패가 본문과 다른 이미지를 버리지 않게 한다
+            log.error("OCR failed for %s in %s: %s", name, path.name, e)
+            continue
+        chunks += _ocr_chunks(lines, path, doc_idx, "hwpx-image-ocr", archive, f"img_{k:02d}", image_path=name)
+    return chunks
 
 
 def _xlsx_chunks(path: Path, doc_idx: int, archive: str | None) -> list[Chunk]:
@@ -214,7 +257,7 @@ def parse_file(path: Path, doc_index: int, archive: str | None = None) -> tuple[
         elif suffix == ".hwpx":
             chunks = _hwpx_chunks(path, doc_index, archive)
         else:
-            chunks = _lines_chunks(ocr_image(path), path, doc_index, "image-ocr", archive, "ocr")
+            chunks = _ocr_chunks(recognize(path, source_filename=path.name), path, doc_index, "image-ocr", archive, "ocr")
     except Exception as e:  # 한 파일 실패가 전체를 멈추지 않게 하되 사유는 남긴다
         log.error("failed to parse %s: %s", path.name, type(e).__name__)
         return [], Issue(stage="parse", kind="parse_failed", subject=path.name, message=f"{type(e).__name__}: {str(e)[:100]}")
