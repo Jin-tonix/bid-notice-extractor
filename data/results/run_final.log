@@ -1,0 +1,11 @@
+A None P=0.57 R=0.72 F1=0.63 cand_recall=1.00 llm_s=57 chunks=36/36
+B 0.3 P=0.57 R=0.72 F1=0.63 cand_recall=1.00 llm_s=27 chunks=8/36
+B 0.4 P=0.57 R=0.72 F1=0.63 cand_recall=1.00 llm_s=27 chunks=8/36
+B 0.5 P=0.59 R=0.72 F1=0.65 cand_recall=1.00 llm_s=24 chunks=6/36
+B 0.6 P=0.59 R=0.72 F1=0.65 cand_recall=1.00 llm_s=24 chunks=6/36
+B 0.7 P=0.59 R=0.72 F1=0.65 cand_recall=1.00 llm_s=22 chunks=5/36
+C 0.3 P=0.57 R=0.72 F1=0.63 cand_recall=1.00 llm_s=27 chunks=9/36
+C 0.4 P=0.59 R=0.72 F1=0.65 cand_recall=1.00 llm_s=26 chunks=8/36
+C 0.5 P=0.59 R=0.72 F1=0.65 cand_recall=1.00 llm_s=25 chunks=7/36
+C 0.6 P=0.59 R=0.72 F1=0.65 cand_recall=1.00 llm_s=25 chunks=7/36
+C 0.7 P=0.59 R=0.72 F1=0.65 cand_recall=1.00 llm_s=22 chunks=5/36

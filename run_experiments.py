@@ -44,7 +44,7 @@ def main() -> None:
                 "variant": v, "threshold": thr, "status": "ok",
                 "gold_status": gold["status"], "n_chunks": r.n_chunks, "n_candidates": len(r.candidates),
                 "metrics": m.model_dump(), "llm": r.llm.model_dump(), "jev_calls": r.jev_calls, "filter_model": r.filter_model, "filter_tokens": r.filter_tokens, "filter_cost_usd": r.filter_cost_usd, "jev_missing": r.warnings,
-                "candidate_ids": [c.chunk_id for c in r.candidates], "items": r.result.model_dump(),
+                "candidate_ids": [c.chunk_id for c in r.candidates], 
                 "timings": r.timings, "wall_seconds": round(time.time() - t0, 1),
             })
             print(v, thr, f"P={m.precision:.2f} R={m.recall:.2f} F1={m.f1:.2f} cand_recall={m.candidate_recall:.2f}"
