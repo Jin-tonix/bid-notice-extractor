@@ -14,6 +14,7 @@ class Source(BaseModel):
     sheet: str | None = None
     cell_range: str | None = None
     section: str | None = None
+    archive: str | None = None
 
 
 class Chunk(BaseModel):
