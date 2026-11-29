@@ -14,182 +14,336 @@
   "filter_model": "perplexity/pplx-decider-flash-v1.3 (판단 모델, Jev와 같은 계열)",
   "gold_status": "draft",
   "n_notices": 1,
-  "n_gold": 18,
-  "generated_at": "2026-11-29"
+  "n_gold": 24,
+  "generated_at": "2026-11-30"
  },
  "qualifications": [
   {
-   "item": "견적서 제출",
+   "item": "국가를 당사자로 하는 계약에 관한 법률 시행령 제12조 및 동법 시행규칙 제14조에 따른 자격요건",
    "status": "required",
    "verification": "verified",
-   "quote": "제출한 견적 내용은 외부로 공개되지 않으며, 계약 시 근거자료로 활용할 수 있습니다.",
-   "location": "공고문 PDF p.1"
+   "quote": "국가를 당사자로 하는 계약에 관한 법률 시행령 제12조 및 동법 시행규칙 제14조에 따른 자격요건을 갖추고",
+   "location": "공고문 PDF p.2"
   },
   {
-   "item": "예정가격 88% 이상 제출",
+   "item": "국가종합전자조달시스템 입찰참가자격 등록",
    "status": "required",
-   "verification": "verified",
-   "quote": "예정가격 이하이면서 예정가격의 88% 이상으로 견적서를 제출한 자",
-   "location": "공고문 PDF p.1"
-  },
-  {
-   "item": "필수 제출서류 제출",
-   "status": "required",
-   "verification": "verified",
-   "quote": "투찰 시 필수 제출서류를 제출한 자",
-   "location": "공고문 PDF p.1"
-  },
-  {
-   "item": "등록된 입찰참가자격",
-   "status": "unclear",
    "verification": "verified",
    "quote": "입찰 참가자격을 마감일시까지 등록하고, 반드시 G2B분류번호(10자리)를 제조물품으로 입찰참가 등록한 업체이어야 합니다.",
    "location": "공고문 PDF p.2"
   },
   {
    "item": "소기업 또는 소상공인",
-   "status": "unclear",
-   "verification": "failed",
-   "quote": "소기업 또는 소상공인으로서 소기업·소상공인확인서(전자입찰서 제출 마감일 전일까지 발급된 것으로 유효기간 내에 있어야 함)를 소지한 업체이어야 합니다.",
+   "status": "required",
+   "verification": "verified",
+   "quote": "「중소기업기본법」제2조에 따른 소기업 또는 「소상공인기본법」제2조에 따른 소상공인으로서",
    "location": "공고문 PDF p.2"
   },
   {
-   "item": "제조물품 등록",
-   "status": "unclear",
+   "item": "소기업·소상공인확인서 소지",
+   "status": "required",
    "verification": "verified",
-   "quote": "노트북컴퓨터(4321150301), 액정모니터 (4321190201), 태블릿(4321150901)으로 모두 등록한 입찰참가 업체이어야 합니다.",
+   "quote": "소기업·소상공인확인서(전자입찰서 제출 마감일 전일까지 발급된 것으로 유효기간 내에 있어야 함)를 소지한 업체이어야 합니다.",
+   "location": "공고문 PDF p.2"
+  },
+  {
+   "item": "노트북, 모니터, 태블릿 G2B 등록",
+   "status": "required",
+   "verification": "verified",
+   "quote": "전자입찰서 제출 마감일 전일까지 노트북컴퓨터(4321150301), 액정모니터 (4321190201), 태블릿(4321150901)으로 모두 등록한 입찰참가 업체이어야 합니다.",
    "location": "공고문 PDF p.2"
   },
   {
    "item": "우수 조달제품 납품 가능",
-   "status": "unclear",
+   "status": "required",
    "verification": "verified",
    "quote": "조달사업에 관한 법률 및 동법 시행령에 의한 우수 조달제품을 납품 할 수 있는 업체이어야 합니다.",
    "location": "공고문 PDF p.2"
   },
   {
-   "item": "전자입찰시스템 이용자 등록",
-   "status": "unclear",
+   "item": "조달청 입찰참가자격 등록",
+   "status": "required",
    "verification": "verified",
-   "quote": "조달청 입찰참가자격 미등록업체는 조달청 입찰 참가자격등록 규정에 따라 입찰집행일 전일까지 국가종합 전자조달 홈페이지(www.g2b.go.kr)의 전자입찰시스템에 이용자 등록 을 하여야 합니다.",
+   "quote": "조달청 입찰참가자격 미등록업체는 조달청 입찰 참가자격등록 규정에 따라 입찰집행일 전일까지 국가종합 전자조달 홈페이지(www.g2b.go.kr)의 전자입찰시스템에 이용자 등록을 하여야 합니다.",
    "location": "공고문 PDF p.2"
   },
   {
-   "item": "개인 인증수단 사용",
-   "status": "unclear",
+   "item": "개인 인증수단 이용(공동인증서 제외)",
+   "status": "required",
    "verification": "verified",
-   "quote": "개인 인증수단을 이용(공동인증서 제외)하여 신원을 확인받은 후 입찰에 참여하여야 합니다.",
+   "quote": "국가종합전자조달시스템 입찰참가자격등록규정 제2조제1항제16호에 따른 개인 인증수단을 이용(공동인증서 제외)하여 신원을 확인받은 후 입찰에 참여하여야 합니다.",
    "location": "공고문 PDF p.2"
   },
   {
-   "item": "부정당업체 제재 없음",
-   "status": "unclear",
+   "item": "부정당업체 제재 미받음",
+   "status": "required",
    "verification": "verified",
    "quote": "은행 또는 법정관리 화의개시 등이나 국가, 지방자치단체, 정부출연 및 투자기관에 의하여 부정당업체로 제재를 받지 않은 업체이어야 합니다.",
    "location": "공고문 PDF p.2"
   },
   {
-   "item": "입찰등록사항 일치",
-   "status": "unclear",
+   "item": "입찰등록사항과 법인등기부등본 및 사업자등록증 상 대표자, 주소, 상호 일치",
+   "status": "required",
    "verification": "verified",
    "quote": "입찰에 참가하고자 하는 자는 반드시 입찰등록사항과 법인등기부등본(법인) 및 사업 자등록증(개인) 상 대표자(대표자가 다수인 경우 전부), 주소, 상호 등이 일치하는지 확 인하고 입찰에 참여하시기 바랍니다.",
    "location": "공고문 PDF p.3"
   },
   {
-   "item": "입찰관련법규 숙지",
-   "status": "unclear",
+   "item": "국가계약법 등 입찰관련서류 숙지",
+   "status": "required",
    "verification": "verified",
    "quote": "입찰에 참가하는 자는「국가를 당사자로 하는 계약에 관한 법률」등 입찰관련서류(물 품구매입찰유의서, 물품구매계약일반조건 및 특수조건, 청렴계약이행을 위한 입찰유 의서, 청렴계약이행 특수조건 등)를 숙지하여야 하며",
    "location": "공고문 PDF p.3"
-  },
-  {
-   "item": "입찰참가자격등록증의 상호 및 대표자 정보가 법인등기부등본과 일치",
-   "status": "required",
-   "verification": "verified",
-   "quote": "입찰참가자격등록증상의 상호 및 대표자(수인대표인 경우 대표자 전원의 성명을 모두 등재, 각자 대표도 해당)가 법인등기부등본상의 상호, 대표자와 다른 경우에는",
-   "location": "공고문 PDF p.4"
   }
  ],
  "documents": [
   {
    "name": "견적서(인감날인)",
    "status": "required",
+   "stage": "unclear",
+   "submitted_by": "unclear",
    "verification": "verified",
-   "quote": "품목별로 부가세가 포함된 단가가 표기된 견적서(인감날인)를 반드시 첨부하여 주십시오.",
-   "location": "공고문 PDF p.1",
-   "submitted_by": null
+   "quote": "품목별로 부가세가 포함된 단가가 표기된 견적서(인감날인)를 반드시 첨부하여 주십 시오.",
+   "location": "공고문 PDF p.1"
   },
   {
    "name": "소기업·소상공인확인서",
-   "status": "unclear",
+   "status": "required",
+   "stage": "unclear",
+   "submitted_by": "unclear",
    "verification": "verified",
    "quote": "소기업·소상공인확인서(전자입찰서 제출 마감일 전일까지 발급된 것으로 유효기간 내에 있어야 함)를 소지한 업체이어야 합니다.",
-   "location": "공고문 PDF p.2",
-   "submitted_by": null
+   "location": "공고문 PDF p.2"
   },
   {
    "name": "견적서",
-   "status": "unclear",
+   "status": "required",
+   "stage": "unclear",
+   "submitted_by": "unclear",
    "verification": "verified",
    "quote": "견적서(세부품목 가격작성 및 증빙서류 포함, 인감날인 요망) 1부",
-   "location": "공고문 PDF p.3",
-   "submitted_by": null
+   "location": "공고문 PDF p.3"
   },
   {
    "name": "사업자등록증 사본",
-   "status": "unclear",
+   "status": "required",
+   "stage": "unclear",
+   "submitted_by": "unclear",
    "verification": "verified",
    "quote": "사업자등록증 사본, 법인(개인) 인감증명서(나라장터에 등록된 인감), 법인 등기사항 증명서(해당시, 공고일로부터 3개월 이내 발급받은 서류) 각 1부",
-   "location": "공고문 PDF p.3",
-   "submitted_by": null
+   "location": "공고문 PDF p.3"
   },
   {
    "name": "소기업·소상공인 확인서",
-   "status": "unclear",
+   "status": "required",
+   "stage": "unclear",
+   "submitted_by": "unclear",
    "verification": "verified",
    "quote": "소기업·소상공인 확인서, 수의계약체결제한여부확인서 각 1부",
-   "location": "공고문 PDF p.3",
-   "submitted_by": null
+   "location": "공고문 PDF p.3"
   },
   {
-   "name": "제품규격 증빙자료",
-   "status": "unclear",
+   "name": "가격 및 성능 등 증빙서류",
+   "status": "required",
+   "stage": "unclear",
+   "submitted_by": "unclear",
    "verification": "failed",
-   "quote": "견적서 제출자가 공급하고자 하는 물품의 규격·품질 등이 참고용 모델보다 동등 이상인 경우 견적서 제출자는 이를 객관적으로 입증할 수 있는 자료(가격 및 성능 등 증빙서류 등)를 반드시 제출해야 합니다.",
-   "location": "공고문 PDF p.3",
-   "submitted_by": null
+   "quote": "견적서 제출자는 이를 객관적으로 입증할 수 있는 자료(가격 및 성능 등 증빙서류 등)를 반드시 제출해야 합니다.",
+   "location": "공고문 PDF p.3"
   },
   {
    "name": "계약이행증권(계약보증금지급각서)",
-   "status": "conditional",
+   "status": "required",
+   "stage": "unclear",
+   "submitted_by": "unclear",
    "verification": "verified",
-   "quote": "바. 필요한 경우 계약이행증권(계약보증금지급각서) 또는 하자이행 보증보험증권을 발급 받아 제출하여야 합니다.",
-   "location": "공고문 PDF p.4",
-   "submitted_by": null
+   "quote": "계약이행증권(계약보증금지급각서) 또는 하자이행 보증보험증권을 발급 받아 제출하여야 합니다.",
+   "location": "공고문 PDF p.4"
   },
   {
    "name": "거래명세서",
    "status": "required",
+   "stage": "unclear",
+   "submitted_by": "unclear",
    "verification": "verified",
-   "quote": "사. 계약상대자는 거래명세서 및 세금계산서를 각 제품사양서별로 발급하여야 하며,",
-   "location": "공고문 PDF p.4",
-   "submitted_by": null
+   "quote": "계약상대자는 거래명세서 및 세금계산서를 각 제품사양서별로 발급하여야 하며",
+   "location": "공고문 PDF p.4"
   },
   {
    "name": "청렴계약이행서약서",
    "status": "required",
+   "stage": "unclear",
+   "submitted_by": "unclear",
    "verification": "verified",
-   "quote": "나. 본 입찰에 참가하고자 하는 업체는 청렴계약 이행을 위한 청렴계약이행서약서, 청렴계 약서를 제출하여야 합니다.",
-   "location": "공고문 PDF p.4",
-   "submitted_by": null
+   "quote": "청렴계약이행을 위한 청렴계약이행서약서, 청렴계 약서를 제출하여야 합니다.",
+   "location": "공고문 PDF p.4"
   },
   {
    "name": "법인등기부등본",
-   "status": "conditional",
+   "status": "required",
+   "stage": "unclear",
+   "submitted_by": "unclear",
    "verification": "verified",
-   "quote": "다. 국가를 당사자로 하는 계약에 관한 법률 시행규칙 제44조 및 물품구매(제조) 입찰유 의서 제12조에 정한 입찰무효 해당 여부 확인을 위하여 등록정보 확인을 위한 서류 (법인등기부등본,",
-   "location": "공고문 PDF p.4",
-   "submitted_by": null
+   "quote": "등록정보 확인을 위한 서류 (법인등기부등본, 입찰대리임을 확인할 수 있는 서류",
+   "location": "공고문 PDF p.4"
+  },
+  {
+   "name": "관련되는 면허 등을 증명하는 서류",
+   "status": "required",
+   "stage": "unclear",
+   "submitted_by": "unclear",
+   "verification": "verified",
+   "quote": "등록정보 확인을 위한 서류 (법인등기부등본, 입찰대리임을 확인할 수 있는 서류, 관련되는 면허 등을 증명하는 서류 등",
+   "location": "공고문 PDF p.4"
+  }
+ ],
+ "other_conditions": [
+  {
+   "condition": "견적총액(VAT 포함)을 나라장터상에 입력",
+   "category": "submission",
+   "verification": "verified",
+   "quote": "견적총액(VAT 포함)을 나라장터상에 입력해 주십시오.",
+   "location": "공고문 PDF p.1"
+  },
+  {
+   "condition": "견적서는 이메일 혹은 팩스로 제출 불가",
+   "category": "submission",
+   "verification": "verified",
+   "quote": "이메일 혹은 팩스로 받은 견적서는 유효하지 않습니다.",
+   "location": "공고문 PDF p.1"
+  },
+  {
+   "condition": "낙찰자는 예정가격 이하이면서 88% 이상 제출",
+   "category": "selection",
+   "verification": "verified",
+   "quote": "예정가격 이하이면서 예정가격의 88% 이상으로 견적서를 제출한 자 중 최저가격 제출자",
+   "location": "공고문 PDF p.1"
+  },
+  {
+   "condition": "투찰 시 필수 제출서류 제출 필수",
+   "category": "selection",
+   "verification": "verified",
+   "quote": "투찰 시 필수 제출서류를 제출한 자",
+   "location": "공고문 PDF p.1"
+  },
+  {
+   "condition": "수의시담 합의 불가 시 계약상대자 선정 불가",
+   "category": "selection",
+   "verification": "verified",
+   "quote": "수의시담 시 합의가 이루어지지 않을 경우 계약상대자로 선정하지 않을 수도 있으며",
+   "location": "공고문 PDF p.1"
+  },
+  {
+   "condition": "동일금액시 선제출 우선",
+   "category": "selection",
+   "verification": "verified",
+   "quote": "동일금액시 선제출 우선",
+   "location": "공고문 PDF p.1"
+  },
+  {
+   "condition": "신원확인 입찰 적용",
+   "category": "selection",
+   "verification": "verified",
+   "quote": "본 입찰은 국가종합전자조달시스템 전자입찰 특별유의서 제7조에 따른 신원확인 입찰이 적용되며",
+   "location": "공고문 PDF p.2"
+  },
+  {
+   "condition": "납품기한까지 직접 검수 및 납품·설치",
+   "category": "delivery",
+   "verification": "verified",
+   "quote": "계약상대자는 납품기한까지 검수부서(부산: 구매자산실 검수담당자, 남해·동해·제주 : 운영지원실 검수담당자 )에서 직접 검수를 받은 후, 한국해양과학기술원이 지정한 장 소 및 인도조건에 따라 직접 납품 및 설치해야 합니다.",
+   "location": "공고문 PDF p.3"
+  },
+  {
+   "condition": "견적가격은 물품내역서 금액 초과 불가",
+   "category": "price",
+   "verification": "verified",
+   "quote": "각 품목별 견적가격은 물품내역서에 기재된 금액을 초과하지 않도록 작성",
+   "location": "공고문 PDF p.3"
+  },
+  {
+   "condition": "사양서 참고용 모델보다 동등 이상 품질 입증",
+   "category": "specification",
+   "verification": "verified",
+   "quote": "제품사양서 상의 제조사 및 모델명은 참고용이며, 견적서 제출자가 공급하고자 하는 물품의 규격·품질 등이 참고용 모델보다 동등 이상인 경우",
+   "location": "공고문 PDF p.3"
+  },
+  {
+   "condition": "필수 서류 미제출 시 계약대상자 선정 제외",
+   "category": "penalty",
+   "verification": "verified",
+   "quote": "필수 서류 미 제출 시 계약대상자 선정에서 제외됨.",
+   "location": "공고문 PDF p.3"
+  },
+  {
+   "condition": "입찰참가자격등록증의 상호 및 대표자 정보는 법인등기부등본과 일치해야 함",
+   "category": "qualification",
+   "verification": "verified",
+   "quote": "입찰참가자격등록증상의 상호 및 대표자(수인대표인 경우 대표자 전원의 성명을 모두 등재",
+   "location": "공고문 PDF p.4"
+  },
+  {
+   "condition": "입찰서 제출 시 청렴계약 내용을 숙지 및 승낙해야 함",
+   "category": "condition",
+   "verification": "verified",
+   "quote": "입찰자는 반드시 입찰서 제출 시 청렴계약에 관한 내용을 숙지 및 승낙하여야 하며",
+   "location": "공고문 PDF p.4"
+  },
+  {
+   "condition": "청렴계약 위반 시 이의 제기 불가",
+   "category": "condition",
+   "verification": "verified",
+   "quote": "동 내용을 위반한 경우 한국해양과학기술원 조치에 대하여 어떠한 이의 제기도 할 수 없습니다.",
+   "location": "공고문 PDF p.4"
+  },
+  {
+   "condition": "입찰무효 사유에 해당하는 입찰은 무효",
+   "category": "condition",
+   "verification": "verified",
+   "quote": "「국가를 당사자로 하는 계약에 관한 법률 시행령」제39조제4항, 동법 시행규칙 제44 조 및 기획재정부 계약예규 물품구매(제조) 입찰유의서 제12조에 해당되는 입찰은 무 효입니다.",
+   "location": "공고문 PDF p.4"
+  },
+  {
+   "condition": "허위사실 발견 시 제재조치 가능",
+   "category": "penalty",
+   "verification": "verified",
+   "quote": "허위사실이 발견되면 참가제한, 업체선정 취소, 계약해지 등 제재조치를 할 수 있습니 다.",
+   "location": "공고문 PDF p.5"
+  },
+  {
+   "condition": "낙찰업체에 한하여 증빙자료 요청 가능",
+   "category": "selection",
+   "verification": "verified",
+   "quote": "낙찰업체에 한하여 추가적으로 자격 보유 및 이력사항 등의 기재사항을 객관적으로 확 인 할 수 있는 증빙자료를 요청 할 수 있으며,",
+   "location": "공고문 PDF p.5"
+  },
+  {
+   "condition": "청렴계약 이행 의무",
+   "category": "contract",
+   "verification": "verified",
+   "quote": "본 입찰에 참가하고자 하는 자는, 청렴계약 이행을 위한, 청렴계약입찰특별유의서 및 청렴계약특수조건을 자세히 알고, 입찰에 참가하여야 하며,",
+   "location": "공고문 PDF p.5"
+  },
+  {
+   "condition": "중대재해 예방 의무 이행",
+   "category": "contract",
+   "verification": "verified",
+   "quote": "본 입찰에 참가하여 낙찰된 계약상대자는 중대재해 예방을 위한 「중대 재해 처벌에 관한 법률」의 안전 및 보건 확보 의무사항을 이행하여야 합니다.",
+   "location": "공고문 PDF p.5"
+  },
+  {
+   "condition": "부당한 요구 신고 의무",
+   "category": "contract",
+   "verification": "verified",
+   "quote": "입찰 및 계약과 관련하여 한국해양과학기술원 직원이 금품, 향응 등 부당한 요구를 할 경 우 한국해양과학기술원내 감사부(051-664-3014)에 신고하여 주시기 바랍니다.",
+   "location": "공고문 PDF p.5"
+  },
+  {
+   "condition": "인지세법 적용",
+   "category": "contract",
+   "verification": "verified",
+   "quote": "인지세에 관련된 내용은 인지세법을 적용합니다.",
+   "location": "공고문 PDF p.5"
   }
  ],
  "experiments": [
@@ -197,45 +351,45 @@
    "variant": "A",
    "label": "A 전체 chunk -> LLM",
    "threshold": null,
-   "chunks_in": 36,
-   "chunks_total": 36,
-   "precision": 0.5652173913043478,
-   "recall": 0.7222222222222222,
-   "f1": 0.6341463414634146,
+   "chunks_in": 37,
+   "chunks_total": 37,
+   "precision": 0.7272727272727273,
+   "recall": 0.6666666666666666,
+   "f1": 0.6956521739130435,
    "candidate_recall": 1.0,
-   "seconds_total": 71.7,
-   "cost_usd": 0.006669
+   "seconds_total": 263.0,
+   "cost_usd": 0.012286
   },
   {
    "variant": "B",
    "label": "B BM25+벡터 -> 판단모델 -> LLM",
    "threshold": 0.5,
-   "chunks_in": 6,
-   "chunks_total": 36,
-   "precision": 0.5909090909090909,
-   "recall": 0.7222222222222222,
-   "f1": 0.65,
+   "chunks_in": 5,
+   "chunks_total": 37,
+   "precision": 0.7272727272727273,
+   "recall": 0.6666666666666666,
+   "f1": 0.6956521739130435,
    "candidate_recall": 1.0,
-   "seconds_total": 86.0,
-   "cost_usd": 0.004556
+   "seconds_total": 84.3,
+   "cost_usd": 0.006767
   },
   {
    "variant": "C",
    "label": "C 전체 -> 판단모델 -> LLM",
    "threshold": 0.5,
    "chunks_in": 7,
-   "chunks_total": 36,
-   "precision": 0.5909090909090909,
-   "recall": 0.7222222222222222,
-   "f1": 0.65,
+   "chunks_total": 37,
+   "precision": 0.7272727272727273,
+   "recall": 0.6666666666666666,
+   "f1": 0.6956521739130435,
    "candidate_recall": 1.0,
-   "seconds_total": 40.8,
-   "cost_usd": 0.004708
+   "seconds_total": 52.3,
+   "cost_usd": 0.007309
   }
  ],
  "notes": [
   "정답셋이 아직 사람의 검토 전(draft)이라 정확도는 잠정치이고, 공고 1건 기준입니다.",
-  "필터는 Jev(typesafe-ai/jev)가 아니라 같은 계열의 무료 구간 판단 모델입니다. Jev는 유료 크레딧이 필요해 측정하지 못했고, 공개 벤치마크에서 판단 모델들의 정확도 차이는 몇 점 수준입니다(제가 직접 비교한 것은 아닙니다).",
+  "필터는 Jev(typesafe-ai/jev)가 아니라 같은 계열의 무료 구간 판단 모델입니다. Jev는 유료 크레딧이 필요해 측정하지 못했습니다.",
   "비용은 토큰 수에 표시 단가를 곱한 추정치입니다(필터 비용은 게이트웨이 보고값).",
   "ZIP 안 견적서와 제품사양서에서 나온 항목은 개인 이름이 포함될 수 있어 이 페이지에서 제외했습니다.",
   "근거 검증은 LLM이 아니라 Python이 합니다: 인용문이 인용한 chunk에 실제로 있고 파일명이 수집된 파일일 때만 검증됨입니다."

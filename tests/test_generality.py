@@ -78,3 +78,15 @@ def test_gold_is_found_per_notice_number(tmp_path):
 def test_gold_of_another_notice_is_refused():
     with pytest.raises(ValueError):
         evaluate(_gold(), ExtractionResult(), [], notice_no="OTHER-7")
+
+
+def test_prompt_asks_for_names_in_the_notice_language():
+    assert "same language as the excerpts" in SYSTEM_PROMPT
+
+
+def test_llm_schema_forces_a_choice_for_stage_submitter_and_status():
+    from src.llm_extractor import _schema
+    defs = _schema()["$defs"]
+    assert {"requirement_status", "submission_stage", "submitted_by"} <= set(defs["SubmissionDoc"]["required"])
+    assert "requirement_status" in defs["Qualification"]["required"]
+    assert "verification_status" not in defs["SubmissionDoc"]["properties"]  # 검증 상태는 Python 만 정한다

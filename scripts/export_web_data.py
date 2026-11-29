@@ -17,12 +17,17 @@ def main() -> None:
 
     first_filter_cost = {r["variant"]: r["filter_cost_usd"] for r in exp["rows"]
                          if r.get("status") == "ok" and r.get("filter_cost_usd")}
+    # 필터 시간은 점수를 처음 매긴 실행(첫 임계값)에만 기록된다. 수집·파싱(OCR 포함)은 모든 방식에 같아서 시간 비교에서 뺀다
+    first_filter_time = {}
+    for r in exp["rows"]:
+        if r.get("status") == "ok" and r["variant"] not in first_filter_time:
+            first_filter_time[r["variant"]] = r["timings"]["filter"]
     rows = []
     for r in exp["rows"]:
         if r.get("status") != "ok" or not r.get("metrics") or (r["variant"] != "A" and r["threshold"] != THR):
             continue
         m, l, t = r["metrics"], r["llm"], r["timings"]
-        pre = t["fetch"] + t["download"] + t["parse"] + t["filter"]
+        pre = first_filter_time.get(r["variant"], 0.0)
         cost = l["prompt_tokens"] * IN_PRICE + l["completion_tokens"] * OUT_PRICE + first_filter_cost.get(r["variant"], 0.0)
         rows.append({"variant": r["variant"], "label": LABELS[r["variant"]], "threshold": r["threshold"],
                      "chunks_in": r["n_candidates"], "chunks_total": r["n_chunks"], "precision": m["precision"],
