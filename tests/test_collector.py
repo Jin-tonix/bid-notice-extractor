@@ -187,3 +187,24 @@ def test_agency_prefers_issuer_label_and_rejects_contact_person_values():
     assert GenericHtmlAdapter().parse(html, "http://site.test/n/5").agency == "한국주택금융공사"
     only_contact = "<html><body><p>공고기관 담당자 함규정</p><p>" + "본문 " * 200 + "</p></body></html>"
     assert GenericHtmlAdapter().parse(only_contact, "http://site.test/n/6").agency == ""
+
+
+def test_value_does_not_repeat_the_label_word():
+    html = ("<html><body><div class='row'><span>발주기관</span> <b>발주기관 한국주택금융공사</b></div><p>" + "본문 " * 200 + "</p></body></html>")
+    assert GenericHtmlAdapter().parse(html, "http://site.test/n/7").agency == "한국주택금융공사"
+
+
+KWATER_LIKE = ("<html><head><title>전자조달시스템</title></head><body><div>입찰공고상세 [B5202603390] 공고내용으로 공고명(한글), 공고명(영문), "
+               "공고번호, 발주계획번호, 게시일, 계약방법에 대한 표이다. 공고명(한글) (재공고)2026년 양구군 노후상수관망 정비사업 누수탐사용역 "
+               "공고명(영문) 없음 공고번호 B5202603390 발주계획번호 P5202603842 게시일 2026-09-22 계약방법 제한경쟁 제한방법 중소기업</div><p>"
+               + "본문 " * 150 + "</p></body></html>")
+
+
+def test_label_that_first_appears_in_prose_does_not_hide_the_real_value():
+    page = GenericHtmlAdapter().parse(KWATER_LIKE, "https://ebid.example.kr/x")
+    assert page.notice_no == "B5202603390" and page.posted == "2026-09-22"
+
+
+def test_title_label_is_used_when_the_page_states_the_notice_name():
+    page = GenericHtmlAdapter().parse(KWATER_LIKE, "https://ebid.example.kr/x")
+    assert page.title == "(재공고)2026년 양구군 노후상수관망 정비사업 누수탐사용역"

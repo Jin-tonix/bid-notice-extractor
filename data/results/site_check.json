@@ -9,29 +9,48 @@
   "posted": "2026-09-22",
   "deadline": null,
   "links_found": 0,
-  "downloaded": 0,
-  "file_types": {},
-  "chunks": 0,
+  "downloaded": 1,
+  "file_types": {
+   ".kr (공고 페이지)": 1
+  },
+  "chunks": 4,
   "issues": [
-   "fetch/no_attachments_found: https://ebid.kwater.or.kr/wq/index.do?tn 첨부파일 링크를 찾지 못했습니다"
+   "fetch/no_attachments_found: https://ebid.kwater.or.kr/wq/index.do?tn 첨부파일 링크를 찾지 못했습니다",
+   "parse/page_body_used: https://ebid.kwater.or.kr/wq/index.do?tn 첨부에서 읽은 내용이 없어 공고 페이지 본문을 분석했습니다"
   ],
-  "qualifications": 0,
-  "documents": 0,
+  "qualifications": 1,
+  "documents": 7,
   "other_conditions": 0,
-  "verified": 0,
-  "items_total": 0,
-  "position_kept": 0,
-  "sample": [],
-  "seconds": 7.3
+  "verified": 3,
+  "items_total": 8,
+  "position_kept": 8,
+  "sample": [
+   {
+    "item": "대표&공동&분담업체 인증여부",
+    "status": "required",
+    "quote": "업체의 승인상태가 확인상태 이어야 가격서를 제출할 수 있습니다"
+   },
+   {
+    "doc": "인감증명서",
+    "stage": "bid_submission",
+    "quote": "1.인감증명서"
+   },
+   {
+    "doc": "사용인감계",
+    "stage": "bid_submission",
+    "quote": "2.사용인감계"
+   }
+  ],
+  "seconds": 13.4
  },
  {
   "url": "https://touraz.kr/publicTenderList/publicTenderView?bbsSeq=666712&tabMode=ktoip",
   "collected": true,
   "adapter": "generic",
-  "title": "한국관광산업포털 투어라즈",
+  "title": "[물품/공사] 노동자 휴가지원사업 참여기업 모집을 위한 홍보물품 제작",
   "notice_no": "",
   "agency": "",
-  "posted": "2026-11-24",
+  "posted": "2026-11-18",
   "deadline": "2026-11-24",
   "links_found": 5,
   "downloaded": 5,
@@ -41,35 +60,35 @@
   },
   "chunks": 23,
   "issues": [],
-  "qualifications": 19,
-  "documents": 27,
-  "other_conditions": 31,
-  "verified": 70,
-  "items_total": 77,
-  "position_kept": 77,
+  "qualifications": 8,
+  "documents": 6,
+  "other_conditions": 11,
+  "verified": 19,
+  "items_total": 25,
+  "position_kept": 25,
   "sample": [
    {
-    "item": "G2B system registration",
+    "item": "G2B 시스템 입찰참가 등록업체",
     "status": "required",
-    "quote": "G2B(나라장터) 시스템에 입찰일 전일까지 입찰참가 등록한 업체(물품분류번호(10자리) : 521217030"
+    "quote": "국가종합전자조달시스템 입찰참가자격등록규정에 의하여 반드시 G2B(나라장터) 시스템에 입찰일 전일까지 입찰참가"
    },
    {
-    "item": "Not subject to National Contract Act Art. 27 & Reg. 76",
+    "item": "국가계약법 제27조 및 시행령 제76조 미적용업체",
     "status": "required",
     "quote": "국가계약법 제27조 및 동시행령 제76조에 해당되지 않는 업체"
    },
    {
-    "doc": "SME certification",
-    "stage": "unclear",
-    "quote": "<중소기업, 소기업, 소상공인 확인서>는 중소기업공공구매 종합정보망(http://www.smpp.go.kr)"
+    "doc": "적격심사신청서",
+    "stage": "awardee_only",
+    "quote": "적격심사신청서 1부"
    },
    {
-    "doc": "Direct production certificate",
-    "stage": "unclear",
-    "quote": "직접생산확인증명서’보유 업체로 계약체결일까지 홍보물품 제작 업무를 원활히 수행할 수 있는 업체여야 함"
+    "doc": "적격심사 자기평가 및 심사표",
+    "stage": "awardee_only",
+    "quote": "적격심사 자기평가 및 심사표 1부 및 항목별 평점 세부내역 1부"
    }
   ],
-  "seconds": 3.4
+  "seconds": 24.7
  },
  {
   "url": "https://www.krihs.re.kr/board.es?act=view&bid=0012&list_no=398694&mid=a10602000000",
@@ -87,36 +106,17 @@
    ".pdf": 1
   },
   "chunks": 518,
-  "issues": [],
-  "qualifications": 11,
-  "documents": 50,
-  "other_conditions": 40,
-  "verified": 95,
-  "items_total": 101,
-  "position_kept": 101,
-  "sample": [
-   {
-    "item": "등록된 인쇄사 업종",
-    "status": "required",
-    "quote": "나라장터(G2B)에 인쇄사(업종코드 : 1518)로 입찰참가자격을 등록한 업체 중 세종/대전/충청 지역에 본"
-   },
-   {
-    "item": "전자입찰 이용자 등록",
-    "status": "required",
-    "quote": "조달청 전자입찰 이용자 등록을 필한 업체로서"
-   },
-   {
-    "doc": "직접생산증명서",
-    "stage": "unclear",
-    "quote": "직접 생산증명서(인쇄 및 출판업, 세부품명번호 : 5510159901(기타인쇄물))를 소지한 업체"
-   },
-   {
-    "doc": "Registration application form",
-    "stage": "unclear",
-    "quote": "등록신청서 1부."
-   }
+  "issues": [
+   "parse/time_budget_exceeded:  시간 상한으로 13개 chunk 는 처리하지 못했습니다(일부 결과)"
   ],
-  "seconds": 661.2
+  "qualifications": 0,
+  "documents": 0,
+  "other_conditions": 0,
+  "verified": 0,
+  "items_total": 0,
+  "position_kept": 0,
+  "sample": [],
+  "seconds": 461.0
  },
  {
   "url": "https://centralbid.co.kr/service/bids/detail/60883?return_url=%2Fservice%2Fbids",
@@ -130,7 +130,7 @@
   "adapter": "generic",
   "title": "뉴스저작물 통합이용시스템 이용 및 스크랩 대행 용역(긴급)",
   "notice_no": "R26BK01851014",
-  "agency": "함규정",
+  "agency": "발주기관 한국주택금융공사",
   "posted": null,
   "deadline": null,
   "links_found": 3,
@@ -141,34 +141,34 @@
   },
   "chunks": 42,
   "issues": [],
-  "qualifications": 22,
-  "documents": 41,
-  "other_conditions": 51,
-  "verified": 112,
-  "items_total": 114,
-  "position_kept": 114,
+  "qualifications": 11,
+  "documents": 33,
+  "other_conditions": 38,
+  "verified": 71,
+  "items_total": 82,
+  "position_kept": 82,
   "sample": [
    {
-    "item": "eligible bidder under State Contract Act",
+    "item": "입찰참가자격 요건 충족 업체",
     "status": "required",
     "quote": "「국가를 당사자로 하는 계약에 관한 법률 시행령」 제12조 및 동법 시행규칙 제14조의 규정에 의한 입찰참가"
    },
    {
-    "item": "not barred as dishonest bidder",
+    "item": "부정당업자 제한 미적용 업체",
     "status": "required",
     "quote": "「국가를 당사자로 하는 계약에 관한 법률」 제27조에 따른 부정당업자로 입찰참가 자격제한을 받지 않은 업체"
    },
    {
-    "doc": "가격입찰서",
-    "stage": "unclear",
-    "quote": "가. 가격입찰서 ㅇ 마감일시 : ’26년 12월 7일(월) 16:00 ㅇ 제출방법 : 국가종합전자조달시스템("
+    "doc": "청렴계약 이행 서약서",
+    "stage": "bid_submission",
+    "quote": "3 청렴계약 이행 서약서 1부 ㆍ 별지 제3호 서식"
    },
    {
-    "doc": "제안서 및 기타서류",
-    "stage": "unclear",
-    "quote": "나. 제안서 및 기타서류 ㅇ 마감일시 : ’26년 12월 7일(월) 16:00 (도달 기준) ㅇ 제출방법 :"
+    "doc": "조세포탈 등 유죄판결 비대상자 서약서",
+    "stage": "bid_submission",
+    "quote": "4 조세포탈 등 유죄판결 비대상자 서약서 1부 ㆍ 별지 제4호 서식"
    }
   ],
-  "seconds": 200.4
+  "seconds": 229.4
  }
 ]

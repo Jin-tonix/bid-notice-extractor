@@ -216,7 +216,12 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
     if max_llm_chunks is not None and len(cands) > max_llm_chunks:
         issues.append(Issue(stage="parse", kind="llm_chunks_truncated", subject="",
                             message=f"추출 대상 {len(cands)}개 중 앞의 {max_llm_chunks}개만 처리했습니다(처리량 상한)"))
-        cands = cands[:max_llm_chunks]
+        if scores is not None and scores.scores:  # 판단 모델 점수가 있으면 점수 상위 chunk 를 남기고, 문서 순서는 유지한다
+            top = sorted(cands, key=lambda c: scores.scores.get(c.chunk_id, 0.0), reverse=True)[:max_llm_chunks]
+            keep = {c.chunk_id for c in top}
+            cands = [c for c in cands if c.chunk_id in keep]
+        else:
+            cands = cands[:max_llm_chunks]
     t0 = time.time()
     deadline = (t_start + time_budget_s) if time_budget_s else None
     if llm_batch:  # 라이브 분석: chunk 여러 개를 한 번에 보내 호출 수를 줄인다(무료 구간은 분당 요청 수가 적다)

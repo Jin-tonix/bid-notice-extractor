@@ -85,3 +85,23 @@ def test_live_mode_batches_chunks_into_few_llm_calls():
          patch("src.pipeline.extract_per_chunk") as per_chunk:
         r = P.run_pipeline("http://x", "A", llm_batch=True, time_budget_s=30)
     assert calls == [12] and per_chunk.call_count == 0 and r.llm.calls == 1
+
+
+def test_truncation_keeps_the_highest_scoring_chunks_in_document_order():
+    from src.jev_filter import JevScores
+    page = NoticePage(title="t", body_text="")
+    ok = CollectResult(page=page, adapter="generic")
+    chunks = _chunks(10)
+    scores = JevScores(scores={c.chunk_id: s for c, s in zip(chunks, [.9, .1, .2, .95, .3, .8, .1, .1, .7, .6])}, calls=1, model="m")
+    kept = []
+
+    def fake(cs, title, deadline=None):
+        kept.extend(c.chunk_id for c in cs)
+        return ExtractionResult(), LLMStats()
+    with patch("src.pipeline.collect_notice", return_value=ok), \
+         patch("src.pipeline.collect_chunks", return_value=(chunks, ["a.pdf"])), \
+         patch("src.pipeline.score_jev", return_value=scores), \
+         patch("src.pipeline.extract_per_chunk", side_effect=fake):
+        r = P.run_pipeline("http://x", "C", threshold=0.0, max_llm_chunks=4)
+    assert kept == ["c0", "c3", "c5", "c8"]  # 점수 상위 4개(0.9, 0.95, 0.8, 0.7)를 문서 순서대로
+    assert "llm_chunks_truncated" in [i.kind for i in r.issues]

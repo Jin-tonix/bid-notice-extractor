@@ -13,9 +13,11 @@ LABELS = {
     "notice_no": ("입찰공고번호", "공고번호", "공고 번호", "bid no"),
     "agency": ("발주기관", "발주 기관", "수요기관", "수요 기관", "발주처", "발주 처", "공고기관", "공고 기관"),
     "posted": ("게시일", "공고일", "등록일", "게시 일시", "공고일자"),
+    "title": ("공고명(한글)", "공고명", "입찰건명", "건명", "사업명", "용역명"),
+    "boundary": ("공고명(영문)", "발주계획번호", "계약방법", "제한방법"),  # 값이 어디서 끝나는지 알려 주는 다른 라벨
     "deadline": ("입찰마감일시", "입찰 마감일시", "입찰마감", "마감일시", "마감일", "견적제출기한"),
 }
-ALL_LABELS = sorted({w for ws in LABELS.values() for w in ws}, key=len, reverse=True)
+ALL_LABELS = sorted({w for k, ws in LABELS.items() if k != "title" or True for w in ws}, key=len, reverse=True)
 DATE = re.compile(r"\d{4}[-./]\d{1,2}[-./]\d{1,2}(?:\s*\([^)]*\))?(?:\s+\d{1,2}:\d{2})?")
 
 
@@ -25,19 +27,18 @@ def _ext_of(value: str) -> str | None:
 
 
 def _label_value(text: str, labels: tuple[str, ...], ok=lambda v: True) -> str | None:
+    """텍스트에서 라벨 뒤의 값을 찾는다. 설명 문장에 먼저 나온 라벨에 속지 않도록 라벨이 나온 모든 위치를 확인한다."""
     for label in labels:
-        m = re.search(re.escape(label) + r"\s*[:：]?\s*", text)
-        if not m:
-            continue
-        rest = text[m.end():m.end() + 80]
-        cut = len(rest)
-        for other in ALL_LABELS:
-            k = rest.find(other)
-            if 0 < k < cut:
-                cut = k
-        val = rest[:cut].strip(" |:·-")
-        if val and ok(val):
-            return val
+        for m in re.finditer(re.escape(label) + r"\s*[:：]?\s*", text):
+            rest = text[m.end():m.end() + 120]
+            cut = len(rest)
+            for other in ALL_LABELS:
+                k = rest.find(other)
+                if 0 < k < cut:
+                    cut = k
+            val = rest[:cut].strip(" |:·-")
+            if val and ok(val):
+                return val
     return None
 
 
@@ -63,6 +64,14 @@ def _dom_value(soup: BeautifulSoup, labels: tuple[str, ...], ok=lambda v: True) 
     return None
 
 
+def _strip_label(val: str, labels: tuple[str, ...]) -> str:
+    """값 앞에 라벨 글자가 다시 붙어 있으면(예: '발주기관 한국주택금융공사') 라벨을 뗀다."""
+    for label in sorted(labels, key=len, reverse=True):
+        if val.startswith(label):
+            return val[len(label):].lstrip(" :：|-")
+    return val
+
+
 def _agency_ok(v: str) -> bool:
     return not re.match(r"\s*(담당|전화|이메일|연락)", v)  # 담당자 이름·연락처는 기관이 아니다
 
@@ -80,11 +89,12 @@ class GenericHtmlAdapter:
         text = " ".join(soup.get_text(" ", strip=True).split())
         dom = BeautifulSoup(html, "html.parser")
         agency = _dom_value(dom, LABELS["agency"], _agency_ok) or (_label_value(text, LABELS["agency"], _agency_ok) or "").split(" ")[0]
-        notice_no = (_dom_value(dom, LABELS["notice_no"]) or _label_value(text, LABELS["notice_no"]) or "").split(" ")[0]
-        if not re.search(r"\d", notice_no):  # 공고번호에는 숫자가 있다. 라벨 옆의 다른 라벨 글자는 버린다
-            notice_no = ""
+        agency = _strip_label(agency, LABELS["agency"])
+        has_digit = lambda v: bool(re.search(r"\d", v.split(" ")[0]))  # noqa: E731 - 공고번호에는 숫자가 있다
+        notice_no = (_dom_value(dom, LABELS["notice_no"], has_digit) or _label_value(text, LABELS["notice_no"], has_digit) or "").split(" ")[0]
+        stated = _label_value(text, LABELS["title"], lambda v: len(v) >= 6)  # 페이지가 "공고명"으로 밝힌 이름이 있으면 그것을 쓴다
         return NoticePage(
-            title=self._title(soup),
+            title=stated or self._title(soup),
             agency=agency[:40],
             notice_no=notice_no[:40],
             posted=self._date(_dom_value(dom, LABELS["posted"]) or text, LABELS["posted"]) or self._date(text, LABELS["posted"]),
@@ -113,7 +123,7 @@ class GenericHtmlAdapter:
     def _date(text: str, labels: tuple[str, ...]) -> str | None:
         m = DATE.search(text) if len(text) <= 60 else None
         if m is None:
-            val = _label_value(text, labels)
+            val = _label_value(text, labels, lambda v: bool(DATE.search(v)))  # 날짜가 든 값만 인정한다
             m = DATE.search(val) if val else None
         return m.group(0).strip() if m else None
 
