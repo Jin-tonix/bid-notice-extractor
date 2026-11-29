@@ -1,0 +1,9 @@
+requests
+beautifulsoup4
+pymupdf
+openpyxl
+pydantic>=2
+streamlit
+python-dotenv
+numpy
+pytest
