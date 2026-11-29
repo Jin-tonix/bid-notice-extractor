@@ -15,7 +15,7 @@ from src.downloader import download_all
 from src.evidence_validator import validate
 from src.fetcher import NoticePage, fetch_notice
 from src.jev_filter import JevError, JevScores, score_jev, select_jev
-from src.llm_extractor import LLMStats, extract
+from src.llm_extractor import SYSTEM_PROMPT, LLMStats, _schema, extract
 from src.retrieval import DEFAULT_QUERY, select_hybrid
 from src.schemas import Chunk, ExtractionResult
 from src.ziputil import extract_zip
@@ -67,9 +67,10 @@ def collect_chunks(page: NoticePage, raw: Path, warnings: list[str]) -> tuple[li
     return chunks, names
 
 
-def _cache_path(model: str, chunk: Chunk) -> Path:
-    h = hashlib.sha256((model + chunk.text).encode()).hexdigest()[:16]
-    return CACHE / re.sub(r"[^\w.-]", "_", model) / f"{chunk.chunk_id}_{h}.json"
+def _cache_path(model: str, chunk: Chunk, title: str) -> Path:
+    key = json.dumps([model, SYSTEM_PROMPT, _schema(), title, chunk.chunk_id, chunk.text], sort_keys=True)
+    h = hashlib.sha256(key.encode()).hexdigest()[:20]
+    return CACHE / hashlib.sha256(model.encode()).hexdigest()[:8] / f"{chunk.chunk_id}_{h}.json"
 
 
 def extract_per_chunk(chunks: list[Chunk], title: str) -> tuple[ExtractionResult, LLMStats]:
@@ -78,15 +79,24 @@ def extract_per_chunk(chunks: list[Chunk], title: str) -> tuple[ExtractionResult
     merged, total = ExtractionResult(), LLMStats()
     seen: set[tuple[str, str]] = set()
     for c in chunks:
-        p = _cache_path(model, c)
+        p = _cache_path(model, c, title)
+        res = st = None
         if p.exists():
-            d = json.loads(p.read_text(encoding="utf-8"))
-            res, st = ExtractionResult.model_validate(d["result"]), LLMStats.model_validate(d["stats"])
-        else:
+            try:
+                d = json.loads(p.read_text(encoding="utf-8"))
+                res, st = ExtractionResult.model_validate(d["result"]), LLMStats.model_validate(d["stats"])
+            except (ValueError, KeyError):
+                res = st = None  # 깨진 캐시는 없는 것으로 본다
+        if res is None or st is None:
             res, st = extract([c], title, batch_chars=10**9)
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(json.dumps({"result": res.model_dump(), "stats": st.model_dump()},
-                                    ensure_ascii=False), encoding="utf-8")
+            for item in [*res.qualifications, *res.documents]:
+                item.source_chunk_id = c.chunk_id  # 청크 단위 호출이라 출처는 모델이 아니라 우리가 정한다
+            if not st.errors:  # 실패한 호출은 캐시하지 않는다
+                p.parent.mkdir(parents=True, exist_ok=True)
+                tmp = p.with_suffix(".tmp")
+                tmp.write_text(json.dumps({"result": res.model_dump(), "stats": st.model_dump()},
+                                          ensure_ascii=False), encoding="utf-8")
+                os.replace(tmp, p)
         total.calls += st.calls
         total.prompt_tokens += st.prompt_tokens
         total.completion_tokens += st.completion_tokens
@@ -128,8 +138,9 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
         ctx = f"{page.title} / {page.agency} / {page.notice_no}"
         try:
             scores = score_jev(cands, ctx)
-            cands = select_jev(cands, scores.scores, thr)
-            warnings += [f"jev gave no score for {m}" for m in scores.missing]
+            unscored = [c for c in cands if c.chunk_id in set(scores.missing)]
+            cands = [c for c in cands if c in select_jev(cands, scores.scores, thr) or c in unscored]
+            warnings += [f"jev gave no score for {m}; chunk kept unfiltered" for m in scores.missing]
         except JevError as e:
             raise RuntimeError(f"Jev not available, variant {variant} not run: {e}") from e
     tick("filter", t0)

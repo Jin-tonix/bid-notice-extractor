@@ -6,10 +6,17 @@ from pathlib import Path
 def _decode_name(zi: zipfile.ZipInfo) -> str:
     if zi.flag_bits & 0x800:
         return zi.filename
+    raw = None
     try:
-        return zi.filename.encode("cp437").decode("cp949")
-    except (UnicodeEncodeError, UnicodeDecodeError):
+        raw = zi.filename.encode("cp437")
+    except UnicodeEncodeError:
         return zi.filename
+    for enc in ("utf-8", "cp949"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return zi.filename
 
 
 def extract_zip(
@@ -33,8 +40,14 @@ def _extract(
         raise ValueError("zip nesting too deep")
     dest.mkdir(parents=True, exist_ok=True)
     root = dest.resolve()
-    with zipfile.ZipFile(path) as z:
+    try:
+        z = zipfile.ZipFile(path)
+    except zipfile.BadZipFile as e:
+        raise ValueError(f"not a valid zip: {path.name}") from e
+    with z:
         for zi in z.infolist():
+            if zi.flag_bits & 0x1:
+                raise ValueError("encrypted zip entry")
             if zi.is_dir():
                 continue
             budget["files"] += 1

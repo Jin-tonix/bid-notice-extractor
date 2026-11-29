@@ -73,7 +73,11 @@ def _pdf_chunks(path: Path, doc_idx: int, archive: str | None) -> list[Chunk]:
             kind = "pdf"
             if len(text.strip()) < 20:  # 스캔 페이지에만 OCR
                 kind = "pdf-ocr"
-                text = _ocr_pdf_page(page)
+                try:
+                    text = _ocr_pdf_page(page)
+                except Exception as e:  # OCR 실패가 다른 페이지를 버리지 않게 한다
+                    log.error("OCR failed on page %s of %s: %s", page_no, path.name, e)
+                    text = ""
             if not text.strip():
                 log.warning("no text on page %s of %s", page_no, path.name)
                 continue
@@ -111,7 +115,10 @@ def _hwpx_chunks(path: Path, doc_idx: int, archive: str | None) -> list[Chunk]:
         with tempfile.TemporaryDirectory() as d:
             img = Path(d) / Path(name).name
             img.write_bytes(data)
-            lines += ocr_image(img)
+            try:
+                lines += ocr_image(img)
+            except Exception as e:
+                log.error("OCR failed for %s in %s: %s", name, path.name, e)
     return _lines_chunks(lines, path, doc_idx, "hwpx", archive, "body")
 
 

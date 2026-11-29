@@ -4,13 +4,16 @@ import re
 from src.schemas import Chunk, ExtractionResult
 
 
+MIN_QUOTE = 8
+
+
 def _norm(s: str) -> str:
     return re.sub(r"\s+", "", s)
 
 
 def _ok(chunk_id: str, quote: str, by_id: dict[str, Chunk], files: set[str]) -> bool:
     chunk = by_id.get(chunk_id)
-    if chunk is None or chunk.source.filename not in files or not quote.strip():
+    if chunk is None or chunk.source.filename not in files or len(_norm(quote)) < MIN_QUOTE:
         return False
     return _norm(quote) in _norm(chunk.text)
 

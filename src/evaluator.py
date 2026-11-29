@@ -49,7 +49,7 @@ def evaluate(gold: dict, result: ExtractionResult, candidates: list[Chunk],
     pairs = sorted(
         ((_overlap(p[1], g[1]["quote"]), i, j)
          for i, p in enumerate(preds) for j, g in enumerate(golds)
-         if p[0] == g[0] and _matches(p[1], g[1]["quote"])),
+         if p[0] == g[0] and p[2] == "verified" and _matches(p[1], g[1]["quote"])),
         reverse=True)
     used_p: set[int] = set()
     used_g: set[int] = set()

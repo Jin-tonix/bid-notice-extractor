@@ -82,7 +82,9 @@ if r:
                 loc = f"{s.filename} / " + (f"p.{s.page}" if s.page else f"{s.sheet} {s.cell_range}" if s.sheet else s.file_type)
             st.markdown(f"**{x.get('항목') or x.get('서류')}** [{x['근거 검증']}]  \n{loc}  \n> {x['원문 인용']}")
         gold = json.loads(GOLD.read_text(encoding="utf-8"))
-        if gold["status"] == "reviewed":
+        if gold.get("notice_no") != n.notice_no.split("-")[0]:
+            st.info("이 공고에 대한 정답셋이 없어 정확도는 표시하지 않습니다.")
+        elif gold["status"] == "reviewed":
             st.json(evaluate(gold, r.result, r.candidates).model_dump())
         else:
             st.info("정답셋이 아직 사람의 검토를 거치지 않아 정확도는 표시하지 않습니다.")

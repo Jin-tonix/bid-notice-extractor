@@ -43,10 +43,16 @@ def score_jev(chunks: list[Chunk], notice_context: str, batch: int | None = None
         out.calls += 1
         if r.status_code != 200:
             raise JevError(f"HTTP {r.status_code}: {r.text[:160]}")
-        answers = r.json().get("answers", {})
+        try:
+            answers = r.json().get("answers", {})
+        except (ValueError, AttributeError) as e:
+            raise JevError("response is not valid JSON") from e
+        if not isinstance(answers, dict):
+            answers = {}
         for c in part:
-            noul = (answers.get(c.chunk_id) or {}).get("noul")
-            if isinstance(noul, (int, float)):
+            entry = answers.get(c.chunk_id)
+            noul = entry.get("noul") if isinstance(entry, dict) else None
+            if isinstance(noul, (int, float)) and not isinstance(noul, bool) and noul == noul:
                 out.scores[c.chunk_id] = float(noul)
             else:
                 out.missing.append(c.chunk_id)
