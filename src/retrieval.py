@@ -10,8 +10,8 @@ import requests
 
 from src.schemas import Chunk
 
-DEFAULT_QUERY = ("입찰 참가 자격 요건 업체이어야 합니다 제출 서류 제출하여야 합니다 "
-                 "필수 제출서류 확인서 증명서 사본 qualification required submission document")
+# 공고에 비종속인 일반 질의. 특정 공고를 보고 고른 단어를 넣지 않는다(tests/test_generality.py 가 확인).
+DEFAULT_QUERY = "입찰 참가 자격 요건 제출 서류 제출 기한 방법 qualification requirement required document submission"
 
 
 def bigrams(text: str) -> list[str]:

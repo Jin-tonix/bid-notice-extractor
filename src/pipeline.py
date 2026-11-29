@@ -5,26 +5,36 @@ import logging
 import os
 import re
 import time
+from urllib.parse import urlparse
 from pathlib import Path
 from typing import Callable
 
 from pydantic import BaseModel, Field
 
-from src.chunker import build_chunks
+from src.chunker import MAX_CHARS, _split_long, parse_file
 from src.downloader import DownloadResult, download_all
 from src.evidence_validator import validate
-from src.fetcher import NoticePage, fetch_notice
+from src.collector.collect import collect_notice
+from src.collector.models import Issue, NoticePage
 from src.jev_filter import JevError, JevScores, score_jev, select_jev
 from src.llm_extractor import SYSTEM_PROMPT, LLMStats, _schema, extract
 from src.retrieval import DEFAULT_QUERY, select_hybrid
-from src.schemas import Chunk, ExtractionResult
+from src.schemas import Chunk, ExtractionResult, Source
 from src.ziputil import extract_zip
 
 log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "data" / "results" / "cache"
-_PARSED: dict[str, tuple[list[Chunk], list[str]]] = {}
+_PARSED: dict[str, tuple[list[Chunk], list[str], list[Issue]]] = {}
 STEPS = ["fetch", "download", "parse", "filter", "extract", "validate"]
+
+
+class CollectionError(RuntimeError):
+    """수집 단계에서 더 진행할 수 없을 때. 사용자에게 보여 줄 issues 를 담는다."""
+
+    def __init__(self, issues: list[Issue]):
+        self.issues = issues
+        super().__init__("; ".join(f"{i.kind}: {i.message}" for i in issues) or "collection failed")
 
 
 class PipelineResult(BaseModel):
@@ -36,6 +46,8 @@ class PipelineResult(BaseModel):
     llm: LLMStats
     jev_calls: int = 0
     filter_model: str = ""
+    issues: list[Issue] = Field(default_factory=list)
+    adapter: str = ""
     filter_tokens: int = 0
     filter_cost_usd: float = 0.0
     jev_scores: dict[str, float] = Field(default_factory=dict)
@@ -45,7 +57,9 @@ class PipelineResult(BaseModel):
 
 
 def collect_chunks(page: NoticePage, raw: Path, warnings: list[str],
-                   results: list[DownloadResult] | None = None) -> tuple[list[Chunk], list[str]]:
+                   results: list[DownloadResult] | None = None,
+                   issues: list[Issue] | None = None) -> tuple[list[Chunk], list[str]]:
+    issues = issues if issues is not None else []
     results = results if results is not None else download_all(page.attachments, raw)
     chunks: list[Chunk] = []
     names: list[str] = []
@@ -54,6 +68,7 @@ def collect_chunks(page: NoticePage, raw: Path, warnings: list[str],
     for r in results:
         if r.path is None:
             warnings.append(f"download failed: {r.name} ({r.error})")
+            issues.append(Issue(stage="download", kind=r.kind or "download_failed", subject=r.name, message=r.error or ""))
             continue
         members: list[tuple[Path, str | None]] = [(r.path, None)]
         if r.path.suffix.lower() == ".zip":
@@ -62,17 +77,31 @@ def collect_chunks(page: NoticePage, raw: Path, warnings: list[str],
                 members = [(p, r.path.name) for p in out if p.suffix.lower() != ".zip"]
             except (ValueError, OSError) as e:
                 warnings.append(f"zip failed: {r.name} ({e})")
+                issues.append(Issue(stage="parse", kind="zip_failed", subject=r.name, message=str(e)[:120]))
                 continue
         for path, archive in members:
             idx += 1
             jobs.append((path, idx, archive))
     for path, idx_, archive in jobs:
-        got = build_chunks(path, idx_, archive)
-        if not got:
-            warnings.append(f"no text from: {path.name}")
+        got, issue = parse_file(path, idx_, archive)
+        if issue:
+            warnings.append(f"{issue.kind}: {path.name}")
+            issues.append(issue)
         chunks += got
         names.append(path.name)
     return chunks, names
+
+
+def page_chunks(page: NoticePage, url: str) -> list[Chunk]:
+    """공고 본문 텍스트를 chunk 로 만든다. 첨부 문서에서 읽은 내용이 없을 때(본문이 곧 공고인 페이지)에만 쓴다."""
+    text = (page.body_text or "").strip()
+    if len(text) < 200:
+        return []
+    host = urlparse(url).netloc or "page"
+    pieces = [p.strip() for p in _split_long(text) if p.strip()]
+    return [Chunk(chunk_id=f"page_{i:03d}", text=p,
+                  source=Source(filename=f"{host} (공고 페이지)", file_type="html", section=page.title[:60] or None))
+            for i, p in enumerate(pieces, start=1) if len(p) <= MAX_CHARS * 1.3]
 
 
 def _cache_path(model: str, chunk: Chunk, title: str) -> Path:
@@ -99,7 +128,7 @@ def extract_per_chunk(chunks: list[Chunk], title: str) -> tuple[ExtractionResult
             total.cache_hits += 1
         if res is None or st is None:
             res, st = extract([c], title, batch_chars=10**9)
-            for item in [*res.qualifications, *res.documents]:
+            for item in [*res.qualifications, *res.documents, *res.other_conditions]:
                 item.source_chunk_id = c.chunk_id  # 청크 단위 호출이라 출처는 모델이 아니라 우리가 정한다
             if not st.errors:  # 실패한 호출은 캐시하지 않는다
                 p.parent.mkdir(parents=True, exist_ok=True)
@@ -112,7 +141,7 @@ def extract_per_chunk(chunks: list[Chunk], title: str) -> tuple[ExtractionResult
         total.completion_tokens += st.completion_tokens
         total.seconds += st.seconds
         total.errors += st.errors
-        for kind in ("qualifications", "documents"):
+        for kind in ("qualifications", "documents", "other_conditions"):
             for item in getattr(res, kind):
                 key = (kind, re.sub(r"\s+", "", item.evidence_quote))
                 if key not in seen:
@@ -134,18 +163,30 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
         on_step(name)
 
     t0 = time.time()
-    page = fetch_notice(url)
+    collected = collect_notice(url)
+    issues: list[Issue] = list(collected.issues)
+    if collected.page is None:
+        raise CollectionError(issues)
+    page = collected.page
     tick("fetch", t0)
     t0 = time.time()
     results = download_all(page.attachments, ROOT / "data" / "raw")
     tick("download", t0)
     t0 = time.time()
     if reuse_parse and url in _PARSED:  # 실험에서 같은 공고를 여러 번 돌릴 때 파싱을 반복하지 않는다
-        chunks, names = _PARSED[url]
+        chunks, names, parse_issues = _PARSED[url]
     else:
-        chunks, names = collect_chunks(page, ROOT / "data" / "raw", warnings, results)
+        parse_issues = []
+        chunks, names = collect_chunks(page, ROOT / "data" / "raw", warnings, results, parse_issues)
         if reuse_parse:
-            _PARSED[url] = (chunks, names)
+            _PARSED[url] = (chunks, names, parse_issues)
+    issues += parse_issues
+    if not chunks:  # 첨부에서 읽은 내용이 없으면 공고 본문 자체를 분석한다
+        chunks = page_chunks(page, url)
+        names = names + sorted({c.source.filename for c in chunks})
+        if chunks:
+            issues.append(Issue(stage="parse", kind="page_body_used", subject=url,
+                                message="첨부에서 읽은 내용이 없어 공고 페이지 본문을 분석했습니다"))
     tick("parse", t0)
 
     t0 = time.time()
@@ -175,5 +216,5 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
         notice=page, variant=variant, n_chunks=len(chunks), candidates=cands, result=result, llm=stats,
         jev_calls=scores.calls if scores else 0, filter_model=scores.model if scores else "",
         filter_tokens=scores.input_tokens if scores else 0, filter_cost_usd=scores.cost_usd if scores else 0.0, jev_scores=scores.scores if scores else {},
-        timings=timings, warnings=warnings, files=names,
+        timings=timings, warnings=warnings, files=names, issues=issues, adapter=collected.adapter,
     )

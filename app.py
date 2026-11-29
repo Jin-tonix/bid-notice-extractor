@@ -6,11 +6,10 @@ import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
 
-from src.evaluator import evaluate
-from src.pipeline import STEPS, run_pipeline
+from src.evaluator import evaluate, find_gold, gold_items
+from src.pipeline import STEPS, CollectionError, run_pipeline
 
 load_dotenv(".env")
-GOLD = Path("data/gold/kiost_R26BK01834757.json")
 LABEL = {"fetch": "공고 페이지 수집", "download": "첨부파일 다운로드·압축 해제", "parse": "문서 파싱",
          "filter": "후보 필터링", "extract": "LLM 추출", "validate": "원문 근거 검증"}
 VARIANTS = {"A": "A 전체 chunk -> LLM", "H": "H BM25+벡터 -> LLM", "B": "B BM25+벡터 -> 판단모델 -> LLM",
@@ -35,6 +34,11 @@ if st.button("분석 시작", type="primary"):
         try:
             st.session_state["run"] = run_pipeline(url, variant, on_step, k=int(k), threshold=thr)
             status.update(label="분석 완료", state="complete")
+        except CollectionError as e:  # 수집 실패는 단계와 사유를 구분해서 보여 주고 우회하지 않는다
+            st.session_state.pop("run", None)
+            status.update(label="수집 실패", state="error")
+            for i in e.issues:
+                st.error(f"[{i.stage} / {i.kind}] {i.subject}: {i.message}")
         except Exception as e:  # 실패는 성공처럼 보이지 않게 그대로 표시한다
             st.session_state.pop("run", None)
             status.update(label="분석 실패", state="error")
@@ -50,14 +54,17 @@ if r:
     m[3].metric("추출 입력 chunk", len(r.candidates))
     m[4].metric("추출 시간(초)", round(r.llm.seconds))
     quals, docs = r.result.qualifications, r.result.documents
-    tab = st.tabs(["요약", "참여자격", "제출서류", "원문 근거·평가"])
+    tab = st.tabs(["요약", "참여자격", "제출서류", "기타 조건", "원문 근거·평가"])
     with tab[0]:
         st.write(f"**{n.title}** / {n.agency} / 게시 {n.posted} / 마감 {n.deadline}")
         st.write(f"참여자격 {len(quals)}개, 제출서류 {len(docs)}개. 방식: {VARIANTS[r.variant]}")
         st.write(f"LLM 호출 {r.llm.calls}회, 토큰 입력 {r.llm.prompt_tokens} / 출력 {r.llm.completion_tokens}, "
                  f"Jev 호출 {r.jev_calls}회, API 비용 0원(로컬 모델)")
         st.json(r.timings)
-        for w in r.warnings + r.llm.errors:
+        st.caption(f"수집 어댑터: {r.adapter}")
+        for i in r.issues:  # 지원하지 않는 형식, 다운로드 실패 등을 파일명과 사유로 보여 준다
+            st.warning(f"[{i.stage} / {i.kind}] {i.subject}: {i.message}")
+        for w in r.llm.errors:
             st.warning(w)
     by_id = {c.chunk_id: c for c in r.candidates}
 
@@ -73,13 +80,18 @@ if r:
                "원문 인용": q.evidence_quote, "chunk": q.source_chunk_id,
                "위치": where(q.source_chunk_id)} for q in quals]
     d_rows = [{"서류": d.document_name, "구분": d.requirement_status, "제출 주체": d.submitted_by,
-               "근거 검증": d.verification_status, "원문 인용": d.evidence_quote, "chunk": d.source_chunk_id,
+               "제출 시점": d.submission_stage, "제출 방법": d.submission_method, "근거 검증": d.verification_status, "원문 인용": d.evidence_quote, "chunk": d.source_chunk_id,
                "위치": where(d.source_chunk_id)} for d in docs]
     with tab[1]:
         st.dataframe(pd.DataFrame(q_rows), use_container_width=True) if q_rows else st.info("추출된 항목 없음")
     with tab[2]:
         st.dataframe(pd.DataFrame(d_rows), use_container_width=True) if d_rows else st.info("추출된 항목 없음")
     with tab[3]:
+        oc_rows = [{"조건": c.condition, "분류": c.category, "근거 검증": c.verification_status,
+                    "원문 인용": c.evidence_quote, "chunk": c.source_chunk_id, "위치": where(c.source_chunk_id)}
+                   for c in r.result.other_conditions]
+        st.dataframe(pd.DataFrame(oc_rows), use_container_width=True) if oc_rows else st.info("추출된 항목 없음")
+    with tab[4]:
         failed = [x for x in q_rows + d_rows if x["근거 검증"] != "verified"]
         if failed:
             st.error(f"근거 검증 실패 {len(failed)}개 - 직접 확인이 필요합니다")
@@ -87,14 +99,15 @@ if r:
         for x in q_rows + d_rows:
             loc = x["위치"]
             st.text(f"{x.get('항목') or x.get('서류')} [{x['근거 검증']}]\n{loc}\n> {x['원문 인용']}")
-        gold = json.loads(GOLD.read_text(encoding="utf-8"))
-        if gold.get("notice_no") != n.notice_no.split("-")[0]:
-            st.info("이 공고에 대한 정답셋이 없어 정확도는 표시하지 않습니다.")
-        elif gold["status"] == "reviewed":
-            st.caption(f"공고 1건, 정답 항목 {len(gold['qualifications']) + len(gold['documents'])}개 기준(n=1)")
-            st.json(evaluate(gold, r.result, r.candidates).model_dump())
+        gold_path = find_gold(n.notice_no)  # 정답셋은 공고마다 따로 있고, 없는 공고는 정확도를 내지 않는다
+        gold = json.loads(gold_path.read_text(encoding="utf-8")) if gold_path else None
+        if gold is None:
+            st.info("이 공고의 정답셋이 없어 정확도는 표시하지 않습니다. data/gold/ 에 이 공고의 정답셋을 추가하면 평가할 수 있습니다.")
+        elif gold["status"] != "reviewed":
+            st.info("이 공고의 정답셋이 아직 사람의 검토를 거치지 않아 정확도는 표시하지 않습니다.")
         else:
-            st.info("정답셋이 아직 사람의 검토를 거치지 않아 정확도는 표시하지 않습니다.")
+            st.caption(f"이 공고 1건, 정답 항목 {sum(len(x) for x in gold_items(gold))}개 기준(n=1). 다른 공고의 정확도는 보장하지 않습니다.")
+            st.json(evaluate(gold, r.result, r.candidates, notice_no=n.notice_no).model_dump())
     out = {"qualifications": [{**q.model_dump(), "location": where(q.source_chunk_id)} for q in quals],
            "documents": [{**d.model_dump(), "location": where(d.source_chunk_id)} for d in docs]}
     st.download_button("JSON 다운로드", json.dumps(out, ensure_ascii=False, indent=1), "bidlens.json")

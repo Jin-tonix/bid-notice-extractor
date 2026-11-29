@@ -3,7 +3,7 @@ import json
 import re
 from pathlib import Path
 
-from src.fetcher import parse_notice
+from src.collector.bluejodal import BlueJodalAdapter
 from src.pipeline import collect_chunks
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -14,7 +14,7 @@ THR = 0.5
 
 def main() -> None:
     exp = json.loads((ROOT / "data/results/experiments.json").read_text(encoding="utf-8"))
-    page = parse_notice((ROOT / "tests/fixtures/notice_2826322.html").read_text(encoding="utf-8"))
+    page = BlueJodalAdapter().parse((ROOT / "tests/fixtures/notice_2826322.html").read_text(encoding="utf-8"), "https://bluejodal.kr/notices/2826322")
     chunks, _ = collect_chunks(page, ROOT / "data" / "raw", [])
     notice_pdf = {c.source.filename for c in chunks if "공고문" in c.source.filename and c.source.file_type == "pdf"}
     where = {c.chunk_id: c for c in chunks if c.source.filename in notice_pdf}

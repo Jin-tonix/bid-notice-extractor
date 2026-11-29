@@ -89,3 +89,25 @@ def test_usage_and_cost_are_accumulated():
     with patch("src.jev_filter.requests.post", side_effect=echo):
         res = score_jev(_chunks(45), "ctx", batch=20, **ENV)
     assert res.input_tokens == 300 and res.cost_usd == pytest.approx(0.000006)
+
+
+def _status(code, headers=None):
+    r = MagicMock()
+    r.status_code = code
+    r.text = "Rate limit exceeded"
+    r.headers = headers or {}
+    return r
+
+
+def test_rate_limit_429_waits_and_retries():
+    seq = [_status(429, {"retry-after": "7"}), _ok([{"type": "predicate", "name": "c0", "probability": 0.8}])]
+    with patch("src.jev_filter.requests.post", side_effect=seq) as p, patch("src.jev_filter.time.sleep") as sl:
+        res = score_jev(_chunks(1), "ctx", batch=20, **ENV)
+    assert p.call_count == 2 and res.scores == {"c0": 0.8}
+    assert sl.call_args.args[0] >= 7  # Retry-After 를 지킨다
+
+
+def test_rate_limit_that_never_clears_raises_jev_error():
+    with patch("src.jev_filter.requests.post", return_value=_status(429)), patch("src.jev_filter.time.sleep"):
+        with pytest.raises(JevError, match="429"):
+            score_jev(_chunks(1), "ctx", batch=20, **ENV)

@@ -6,7 +6,7 @@ from unittest.mock import patch
 import pytest
 
 import src.pipeline as P
-from src.fetcher import NoticePage
+from src.collector.models import CollectResult, NoticePage
 from src.jev_filter import JevError, JevScores
 from src.llm_extractor import LLMStats
 from src.parser import _section_key
@@ -18,7 +18,7 @@ CH = [Chunk(chunk_id=f"c{i}", text=f"본문 {i} 입찰참가자격 업체이어�
 
 
 def _run(variant, **kw):
-    with patch("src.pipeline.fetch_notice", return_value=PAGE), \
+    with patch("src.pipeline.collect_notice", return_value=CollectResult(page=PAGE, adapter="generic")), \
          patch("src.pipeline.collect_chunks", return_value=(CH, ["a.pdf"])), \
          patch("src.pipeline.extract_per_chunk", return_value=(ExtractionResult(), LLMStats())):
         return P.run_pipeline("x", variant, **kw)

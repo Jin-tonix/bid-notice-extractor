@@ -9,7 +9,7 @@ from src import pipeline as P
 from src.downloader import download_all
 from src.evaluator import evaluate
 from src.evidence_validator import validate
-from src.fetcher import AttachmentLink
+from src.collector.models import AttachmentLink
 from src.llm_extractor import LLMStats
 from src.schemas import Chunk, ExtractionResult, Qualification, Source
 from src.ziputil import extract_zip

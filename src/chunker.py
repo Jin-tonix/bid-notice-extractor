@@ -1,5 +1,6 @@
 # 청킹: PDF는 항목·문단 단위, XLSX는 행 단위(헤더 반복)로 묶고 출처를 보존한다
 import logging
+import os
 import re
 import tempfile
 from pathlib import Path
@@ -7,10 +8,12 @@ from pathlib import Path
 import pymupdf
 from openpyxl.utils import get_column_letter
 
+from src.collector.models import Issue
 from src.parser import Sheet, hwpx_images, ocr_image, parse_hwp, parse_hwpx, parse_xlsx
 from src.schemas import Chunk, Source
 
 log = logging.getLogger(__name__)
+MAX_OCR_PAGES = int(os.environ.get("MAX_OCR_PAGES", "20"))  # 스캔 PDF 한 파일에서 OCR 할 최대 페이지 수
 MAX_CHARS = 1000  # 청크 상한. 더 작은 청크는 의미 단위(항목·문단·행)를 지키려고 허용한다
 HEADING = re.compile(r"^\s*\d+\.\s+\S")
 ITEM = re.compile(r"^\s*(\d+\.|[가-힣]\.|\d+\)|※|⁕|-)\s*")
@@ -64,14 +67,19 @@ def _units(lines: list[str], section: str | None) -> tuple[list[tuple[str | None
     return units, section
 
 
-def _pdf_chunks(path: Path, doc_idx: int, archive: str | None) -> list[Chunk]:
+def _pdf_chunks(path: Path, doc_idx: int, archive: str | None) -> tuple[list[Chunk], int]:
     out: list[Chunk] = []
+    ocr_done = skipped = 0
     section: str | None = None
     with pymupdf.open(path) as doc:
         for page_no, page in enumerate(doc, start=1):
             text = page.get_text()
             kind = "pdf"
+            if len(text.strip()) < 20 and ocr_done >= MAX_OCR_PAGES:
+                skipped += 1  # 페이지 수가 많은 스캔 PDF 는 앞쪽만 OCR 하고 나머지는 건너뛴 사실을 알린다
+                continue
             if len(text.strip()) < 20:  # 스캔 페이지에만 OCR
+                ocr_done += 1
                 kind = "pdf-ocr"
                 try:
                     text = _ocr_pdf_page(page)
@@ -89,7 +97,7 @@ def _pdf_chunks(path: Path, doc_idx: int, archive: str | None) -> list[Chunk]:
                     source=Source(filename=path.name, file_type=kind, page=page_no,
                                   section=sec, archive=archive),
                 ))
-    return out
+    return out, skipped
 
 
 def _ocr_pdf_page(page: "pymupdf.Page") -> str:
@@ -172,21 +180,48 @@ def _xlsx_chunk(path: Path, doc_idx: int, s_idx: int, n: int, name: str,
     )
 
 
-def build_chunks(path: Path, doc_index: int, archive: str | None = None) -> list[Chunk]:
+SUPPORTED = {".pdf": "pdf", ".xlsx": "zip", ".xlsm": "zip", ".hwp": "ole", ".hwpx": "zip",
+             ".png": "png", ".jpg": "jpg", ".jpeg": "jpg"}  # 확장자 -> 기대하는 실제 형식
+MAGIC = ((b"%PDF", "pdf"), (b"PK\x03\x04", "zip"), (b"\xd0\xcf\x11\xe0", "ole"), (b"\x89PNG", "png"),
+         (b"\xff\xd8\xff", "jpg"))
+
+
+def sniff_kind(path: Path) -> str:
+    head = path.read_bytes()[:8]
+    return next((k for sig, k in MAGIC if head.startswith(sig)), "unknown")
+
+
+def parse_file(path: Path, doc_index: int, archive: str | None = None) -> tuple[list[Chunk], Issue | None]:
+    """파일 하나를 chunk 로 만든다. 실패하거나 지원하지 않으면 파일명과 사유가 담긴 Issue 를 함께 돌려준다."""
     suffix = path.suffix.lower()
+    if suffix not in SUPPORTED:
+        return [], Issue(stage="parse", kind="unsupported_format", subject=path.name,
+                         message=f"지원하지 않는 형식입니다({suffix or '확장자 없음'})")
+    actual = sniff_kind(path)
+    if actual not in ("unknown", SUPPORTED[suffix]):
+        return [], Issue(stage="parse", kind="extension_mismatch", subject=path.name,
+                         message=f"확장자는 {suffix}인데 실제 형식은 {actual}입니다")
     try:
         if suffix == ".pdf":
-            return _pdf_chunks(path, doc_index, archive)
-        if suffix in (".xlsx", ".xlsm"):
-            return _xlsx_chunks(path, doc_index, archive)
-        if suffix == ".hwp":
-            return _lines_chunks(parse_hwp(path), path, doc_index, "hwp", archive, "body")
-        if suffix == ".hwpx":
-            return _hwpx_chunks(path, doc_index, archive)
-        if suffix in (".png", ".jpg", ".jpeg"):
-            return _lines_chunks(ocr_image(path), path, doc_index, "image-ocr", archive, "ocr")
-    except Exception as e:  # 한 파일 실패가 전체를 멈추지 않게 한다
+            chunks, skipped = _pdf_chunks(path, doc_index, archive)
+            if skipped:
+                return chunks, Issue(stage="parse", kind="ocr_truncated", subject=path.name,
+                                     message=f"스캔 페이지 {skipped}장은 OCR 하지 않았습니다(상한 {MAX_OCR_PAGES}장)")
+        elif suffix in (".xlsx", ".xlsm"):
+            chunks = _xlsx_chunks(path, doc_index, archive)
+        elif suffix == ".hwp":
+            chunks = _lines_chunks(parse_hwp(path), path, doc_index, "hwp", archive, "body")
+        elif suffix == ".hwpx":
+            chunks = _hwpx_chunks(path, doc_index, archive)
+        else:
+            chunks = _lines_chunks(ocr_image(path), path, doc_index, "image-ocr", archive, "ocr")
+    except Exception as e:  # 한 파일 실패가 전체를 멈추지 않게 하되 사유는 남긴다
         log.error("failed to parse %s: %s", path.name, type(e).__name__)
-        return []
-    log.warning("unsupported file type, skipped: %s", path.name)
-    return []
+        return [], Issue(stage="parse", kind="parse_failed", subject=path.name, message=f"{type(e).__name__}: {str(e)[:100]}")
+    if not chunks:
+        return [], Issue(stage="parse", kind="no_text", subject=path.name, message="읽을 수 있는 텍스트가 없습니다")
+    return chunks, None
+
+
+def build_chunks(path: Path, doc_index: int, archive: str | None = None) -> list[Chunk]:
+    return parse_file(path, doc_index, archive)[0]

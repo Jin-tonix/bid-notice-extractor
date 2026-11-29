@@ -20,7 +20,36 @@ def _n(s: str) -> str:
 def test_gold_quotes_exist_in_source():
     gold = json.loads(GOLD.read_text(encoding="utf-8"))
     text = _n(" ".join(c.text for c in build_chunks(Path(PDFS[0]), 1)))
-    items = gold["qualifications"] + gold["documents"] + gold["uncertain"]
-    missing = [i["label"] for i in items if _n(i["quote"]) not in text]
+    items = _all_items(gold)
+    missing = [i["id"] for i in items if _n(i["quote"]) not in text]
+    missing += [i["id"] for i in items for q in i.get("alt_quotes", []) if _n(q) not in text]
     assert missing == []
-    assert gold["status"] in ("draft", "reviewed")
+
+
+def _all_items(gold):
+    return (gold["participation_requirements"] + gold["submission_documents"]
+            + gold["contract_documents"] + gold["other_conditions"])
+
+
+def test_gold_counts_ids_and_review_state():
+    gold = json.loads(GOLD.read_text(encoding="utf-8"))
+    assert len(gold["participation_requirements"]) == 10
+    assert len(gold["submission_documents"]) == 12
+    assert len(gold["contract_documents"]) == 2
+    ids = [i["id"] for i in _all_items(gold)]
+    assert len(ids) == len(set(ids))
+    assert gold["status"] == "draft" and gold["reviewed_by"] is None  # 사람이 확인하기 전에는 reviewed 금지
+
+
+def test_contract_documents_are_contract_execution_and_required():
+    gold = json.loads(GOLD.read_text(encoding="utf-8"))
+    for d in gold["contract_documents"]:
+        assert d["stage"] == "contract_execution" and d["requirement_status"] == "required"
+        assert "입금" in d["note"]  # 물품대금은 납품 후 각 제품사양서별로 입금된다는 원문 메모
+
+
+def test_reference_documents_are_not_submission_items():
+    gold = json.loads(GOLD.read_text(encoding="utf-8"))
+    labels = " ".join(d["label"] for d in gold["submission_documents"] + gold["contract_documents"])
+    assert "제품사양서(규격서)" not in labels and "물품내역서" not in labels.replace("물품내역서 금액", "")
+    assert len(gold["reference_documents"]) == 2

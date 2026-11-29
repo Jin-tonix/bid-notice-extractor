@@ -1,6 +1,7 @@
 # 판단 모델(Jev 또는 같은 방식의 무료 판단 모델)의 predicate(Noul) 확률로 관련 청크를 거른다.
 # Vercel AI Gateway 통합 Decisions API: POST {base}/decisions. 점수가 없으면 점수를 만들지 않는다.
 import os
+import time
 
 import requests
 from pydantic import BaseModel, Field
@@ -12,6 +13,7 @@ QUESTION = ("Does this chunk contain an explicit participation qualification or 
 DEFAULT_BASE = "https://ai-gateway.vercel.sh/v1"
 DEFAULT_MODEL = "perplexity/pplx-decider-flash-v1.3"  # 무료 구간 판단 모델 13개 비교에서 재현율 1.0, 가장 적게 남김(filter_model_bench.json)
 MAX_INSTRUCTIONS = 2000
+MAX_RETRIES = 3
 
 
 class JevError(RuntimeError):
@@ -50,14 +52,22 @@ def score_jev(chunks: list[Chunk], notice_context: str, batch: int | None = None
         part = chunks[i:i + batch]
         questions = [{"type": "predicate", "name": c.chunk_id,
                       "instructions": f"{QUESTION}\n\nChunk:\n{c.text}"[:MAX_INSTRUCTIONS]} for c in part]
-        try:
-            r = requests.post(f"{base}/decisions",
-                              headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-                              json={"model": model, "input": notice_context, "questions": questions},
-                              timeout=timeout)
-        except requests.RequestException as e:
-            raise JevError(f"request failed: {type(e).__name__}") from e
-        out.calls += 1
+        for attempt in range(MAX_RETRIES + 1):
+            try:
+                r = requests.post(f"{base}/decisions",
+                                  headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                                  json={"model": model, "input": notice_context, "questions": questions},
+                                  timeout=timeout)
+            except requests.RequestException as e:
+                raise JevError(f"request failed: {type(e).__name__}") from e
+            out.calls += 1
+            if r.status_code != 429 or attempt == MAX_RETRIES:
+                break
+            try:  # 무료 구간은 분당 요청 수가 제한된다. 서버가 알려 준 시간만큼(없으면 15초씩 늘려) 기다렸다가 다시 보낸다
+                wait = float((r.headers or {}).get("retry-after", 0))
+            except (TypeError, ValueError):
+                wait = 0.0
+            time.sleep(max(wait, 15.0 * (attempt + 1)))
         if r.status_code != 200:
             raise JevError(f"HTTP {r.status_code}: {r.text[:160]}")
         try:

@@ -3,13 +3,14 @@ from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from src.downloader import download_all
-from src.fetcher import AttachmentLink, parse_notice
+from src.collector.bluejodal import BlueJodalAdapter
+from src.collector.models import AttachmentLink
 
 FIXTURE = Path(__file__).parent / "fixtures" / "notice_2826322.html"
 
 
 def test_parse_fixture_metadata_and_links():
-    page = parse_notice(FIXTURE.read_text(encoding="utf-8"))
+    page = BlueJodalAdapter().parse(FIXTURE.read_text(encoding="utf-8"), "https://bluejodal.kr/notices/2826322")
     assert "10월 전산기기 공동구매" in page.title
     assert page.notice_no.startswith("R26BK01834757")
     assert page.agency == "한국해양과학기술원"

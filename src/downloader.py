@@ -4,13 +4,19 @@ from pathlib import Path
 import requests
 from pydantic import BaseModel
 
-from src.fetcher import UA, AttachmentLink
+from bs4 import BeautifulSoup
+
+from src.collector.collect import UA
+from src.collector.filenames import filename_from_headers, infer_suffix
+from src.collector.models import AttachmentLink
+from src.collector.generic import FILE_EXTS
 
 
 class DownloadResult(BaseModel):
     name: str
     path: Path | None = None
     error: str | None = None
+    kind: str | None = None  # download_failed, login_required, access_blocked, not_found, invalid_content
 
 
 def _valid(name: str, data: bytes) -> bool:
@@ -35,6 +41,21 @@ def _safe_name(name: str, used: set[str]) -> str:
     return out
 
 
+def _has_known_ext(name: str) -> bool:
+    return Path(name).suffix.lower().lstrip(".") in FILE_EXTS
+
+
+def _final_target(dest: Path, target: Path, headers: dict, content: bytes, used: set[str]) -> Path | None:
+    """링크 이름에 파일 확장자가 없으면(예: download.do) 서버가 준 파일명, 없으면 내용으로 확장자를 정한다."""
+    if _has_known_ext(target.name):
+        return target
+    header_name = filename_from_headers(headers)
+    if header_name and _has_known_ext(header_name):
+        return dest / _safe_name(header_name, used)
+    suffix = infer_suffix(content)
+    return dest / _safe_name(target.name + suffix, used) if suffix else None
+
+
 def download_all(links: list[AttachmentLink], dest: Path, timeout: int = 60) -> list[DownloadResult]:
     dest.mkdir(parents=True, exist_ok=True)
     out: list[DownloadResult] = []
@@ -47,15 +68,24 @@ def download_all(links: list[AttachmentLink], dest: Path, timeout: int = 60) -> 
         try:
             r = requests.get(link.url, headers=UA, timeout=timeout)
             ctype = r.headers.get("content-type", "")
+            kinds = {401: "login_required", 403: "access_blocked", 429: "access_blocked", 404: "not_found"}
             if r.status_code != 200:
-                out.append(DownloadResult(name=link.name, error=f"HTTP {r.status_code}"))
+                out.append(DownloadResult(name=link.name, error=f"HTTP {r.status_code}",
+                                          kind=kinds.get(r.status_code, "download_failed")))
             elif "text/html" in ctype:
-                out.append(DownloadResult(name=link.name, error="HTML response instead of file"))
-            elif not _valid(target.name, r.content):
-                out.append(DownloadResult(name=link.name, error="content does not match file type"))
+                login = BeautifulSoup(r.content[:20000], "html.parser").find("input", attrs={"type": "password"})
+                out.append(DownloadResult(name=link.name, error="HTML response instead of file",
+                                          kind="login_required" if login else "download_failed"))
+            elif _has_known_ext(target.name) and not _valid(target.name, r.content):
+                out.append(DownloadResult(name=link.name, error="content does not match file type", kind="invalid_content"))
             else:
-                target.write_bytes(r.content)
-                out.append(DownloadResult(name=link.name, path=target))
+                target = _final_target(dest, target, r.headers, r.content, used)
+                if target is None:
+                    out.append(DownloadResult(name=link.name, error="파일 형식을 알 수 없습니다(이름과 내용 모두 확인 불가)",
+                                              kind="invalid_content"))
+                else:
+                    target.write_bytes(r.content)
+                    out.append(DownloadResult(name=link.name, path=target))
         except requests.RequestException as e:
-            out.append(DownloadResult(name=link.name, error=type(e).__name__))
+            out.append(DownloadResult(name=link.name, error=type(e).__name__, kind="download_failed"))
     return out
