@@ -163,4 +163,4 @@
 - Docling, MinerU 같은 범용 문서 파서는 HWP 지원이 확인되지 않아 직접 구성했습니다.
 
 ## 사용한 AI 도구
-Claude Code(superpowers·ECC 스킬, 서브에이전트로 코드 리뷰와 웹 UI 제작), Vercel AI Gateway의 판단 모델과 LLM, PaddleOCR. 정답셋 초안은 파이프라인 출력이 아니라 공고문 원문을 읽고 AI가 작성했으며, 독립 검토로 한 차례 고쳤습니다. 사람의 최종 확인 전이라 `draft` 상태이고, 확인 후에 `reviewed`로 바꿉니다.
+Claude Code(superpowers·ECC 스킬, 서브에이전트로 코드 리뷰와 웹 UI 제작), ChatGPT(과제 범위 재검토, 원문 근거 검증·조건 후처리 로직, 회귀 테스트와 저장소 문서 수정), Vercel AI Gateway의 판단 모델과 LLM, PaddleOCR를 사용했습니다. 정답셋 초안은 파이프라인 출력이 아니라 공고문 원문을 읽고 AI가 작성했으며, 독립 검토로 한 차례 고쳤습니다. 사람의 최종 확인 전이라 `draft` 상태이고, 확인 후에 `reviewed`로 바꿉니다.
