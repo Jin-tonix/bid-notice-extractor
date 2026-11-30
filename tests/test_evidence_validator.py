@@ -55,3 +55,17 @@ def test_ellipsis_quote_with_a_made_up_piece_still_fails():
 def test_ellipsis_quote_with_pieces_out_of_order_fails():
     q = _q(cid="c2", quote="전자입찰시스템에 이용자 등록을 하여야 합니다...조달청 입찰참가자격 미등록업체는")
     assert validate(ExtractionResult(qualifications=[q]), [_ELL], {"a.pdf"}).qualifications[0].verification_status == "failed"
+
+
+def test_punctuation_and_spacing_differences_are_ignored():
+    ch = Chunk(chunk_id="c3", text="입찰자는 청렴계약서를 제출해야 함. 다만, 전자입찰의 경우 갈음함(※ 참고).",
+               source=Source(filename="a.pdf", file_type="pdf", page=3))
+    q = _q(cid="c3", quote="입찰자는 청렴계약서를 제출해야함 다만 전자입찰의 경우 갈음함")
+    assert validate(ExtractionResult(qualifications=[q]), [ch], {"a.pdf"}).qualifications[0].verification_status == "verified"
+
+
+def test_changed_digits_still_fail_even_if_punctuation_ignored():
+    ch = Chunk(chunk_id="c4", text="낙찰자는 낙찰통보를 받은 후 7일 이내에 계약을 체결해야 함.",
+               source=Source(filename="a.pdf", file_type="pdf", page=3))
+    q = _q(cid="c4", quote="낙찰자는 낙찰통보를 받은 후 9일 이내에 계약을 체결해야 함")
+    assert validate(ExtractionResult(qualifications=[q]), [ch], {"a.pdf"}).qualifications[0].verification_status == "failed"

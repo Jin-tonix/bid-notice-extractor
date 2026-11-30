@@ -9,13 +9,14 @@ MIN_RECOVERED_MATCH = 32
 
 
 def _norm(s: str) -> str:
-    return re.sub(r"\s+", "", s)
+    # 공백과 문장부호 차이는 무시하고 글자·숫자만 비교한다(모델이 띄어쓰기·마침표를 바꿔 인용해도 내용이 같으면 통과)
+    return "".join(ch for ch in s if ch.isalnum())
 
 
 def _normalized_with_offsets(text: str) -> tuple[str, list[int]]:
     chars, offsets = [], []
     for idx, char in enumerate(text):
-        if not char.isspace():
+        if char.isalnum():
             chars.append(char)
             offsets.append(idx)
     return "".join(chars), offsets
