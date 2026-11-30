@@ -137,6 +137,7 @@
     cp .env.example .env                      # AI_GATEWAY_API_KEY 입력
     .venv/bin/streamlit run app.py            # 로컬 분석 앱(기본 방식 C)
     .venv/bin/python run_experiments.py --variants A,B,C --draft
+    .venv/bin/python scripts/export_web_data.py # 최신 실험 결과를 웹 정적 결과로 내보내기
     .venv/bin/pytest -q
     ANALYZE_ENABLED=1 .venv/bin/python -m scripts.dev_server 8000   # web/ + /api/analyze 를 로컬에서
 
