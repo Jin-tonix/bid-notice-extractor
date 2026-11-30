@@ -7,7 +7,9 @@ const TABS = [['qual', '참여자격'], ['docs', '제출서류'], ['cond', '기�
 const STATUS = { required: ['●', '필수'], conditional: ['◐', '조건부'], recommended: ['○', '권장'], unclear: ['?', '불명확'] };
 const VERIF = { verified: ['✓', '검증됨'], failed: ['✕', '검증 실패'], unchecked: ['–', '미확인'] };
 const STAGE = { bid_submission: '입찰 제출', awardee_only: '낙찰자만/요청 시', contract_execution: '계약 단계', unclear: '불명확' };
-const PIPE = ['수집', '파싱', '판단 모델 필터', 'LLM 추출', '근거 검증'];
+// 서버가 실제로 끝낸 단계만 바뀐다(이름은 src/pipeline.py 의 단계 이름과 같다)
+const PIPE = [['fetch', '공고 수집'], ['download', '첨부 다운로드'], ['parse', '파일 읽기·OCR'], ['filter', '판단 모델 필터'], ['extract', 'LLM 추출'], ['validate', '근거 검증']];
+const WAIT_MS = 170000; // 함수 제한(180초)보다 조금 짧게 기다린다
 const PDF_HINT = '공고 원문 PDF 주소를 직접 넣어 보세요.';
 const OFF_MSG = '라이브 분석이 꺼져 있습니다. 아래 저장된 실제 결과를 보세요. 직접 분석하려면 로컬 앱에서 실행하세요.';
 
@@ -52,6 +54,41 @@ const ERR = {
   cancelled: ['분석을 취소했습니다', '서버 쪽 작업은 끝날 때까지 계속될 수 있습니다. 결과는 받지 않았습니다.'],
 };
 const S = { cfg: null, rec: null, live: null, errIssues: [], error: null, tab: 'rec', busy: false, ctrl: null, stop: null };
+
+// 분석 진행: 서버가 보낸 사건만 반영한다. 모르는 값은 채우지 않는다.
+function freshProgress() { return Object.fromEntries(PIPE.map(([k]) => [k, { state: 'wait', seconds: null, parts: {} }])); }
+function detailText(name, parts) {
+  const out = [];
+  if (name === 'parse') {
+    if (parts.files) out.push(`파일 ${parts.files.done}/${parts.files.total} 읽음`);
+    if (parts.ocr_calls) out.push(`OCR 호출 ${parts.ocr_calls.done}회`);
+  } else if (parts.calls) {
+    out.push(`${name === 'filter' ? '판단 모델' : '추출'} 호출 ${parts.calls.done}/${parts.calls.total} 끝남`);
+  }
+  return out.join(' · ');
+}
+function paintStages() {
+  PIPE.forEach(([k]) => {
+    const li = document.getElementById(`stg-${k}`); if (!li) return;
+    const p = S.progress[k];
+    li.dataset.state = p.state;
+    li.querySelector('.stg-sym').textContent = { wait: '○', run: '●', done: '✓' }[p.state];
+    const detail = detailText(k, p.parts);
+    li.querySelector('.stg-txt').textContent = p.state === 'wait' ? '대기' : p.state === 'run' ? (detail || '진행 중') : `${p.seconds}초${detail ? ` · ${detail}` : ''}`;
+  });
+}
+function applyEvent(e) {
+  if (e.event === 'stage' && S.progress[e.name]) {
+    const p = S.progress[e.name];
+    p.state = e.state === 'start' ? 'run' : 'done';
+    if (e.state === 'done') p.seconds = e.seconds;
+    if (e.state === 'start') announce(`${PIPE.find(([k]) => k === e.name)[1]} 단계를 시작했습니다.`);
+  } else if (e.event === 'progress' && S.progress[e.stage]) {
+    const prev = S.progress[e.stage].parts[e.what];
+    S.progress[e.stage].parts[e.what] = { done: Math.max(prev ? prev.done : 0, e.done), total: e.total }; // 이벤트가 뒤바뀌어 와도 줄어들지 않는다
+  }
+  paintStages();
+}
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -303,14 +340,19 @@ function renderState() {
   if (S.busy) {
     const box = el('section', null, 'state-box');
     const ind = el('div', null, 'ind'); ind.setAttribute('role', 'progressbar'); ind.setAttribute('aria-label', '분석 중, 진행률은 알 수 없음');
-    const p = el('p', '경과 '); p.append(el('b', '0'), document.createTextNode('초. 보통 20~60초 걸리고 90초까지 기다립니다.'));
+    const p = el('p', '경과 '); p.append(el('b', '0'), document.createTextNode('초. 공고에 따라 1~2분 걸리고 최대 3분까지 기다립니다.'));
     p.querySelector('b').id = 'elapsed';
     const ol = el('ol', null, 'stages'); ol.setAttribute('aria-label', '처리 단계');
-    PIPE.forEach((x) => ol.append(el('li', x)));
+    PIPE.forEach(([k, label]) => {
+      const li = el('li', null, 'stg'); li.id = `stg-${k}`;
+      li.append(el('span', '○', 'stg-sym'), el('b', label, 'stg-name'), el('span', '대기', 'stg-txt'));
+      ol.append(li);
+    });
     const cancel = el('button', '분석 취소', 'btn'); cancel.type = 'button'; cancel.id = 'cancel';
     cancel.addEventListener('click', () => { S.stop = 'cancel'; S.ctrl.abort(); });
-    box.append(el('h2', '분석하는 중입니다'), ind, p, ol, el('p', '단계별 진행은 알 수 없어 순서만 보여 줍니다.', 'stages-note'), cancel);
+    box.append(el('h2', '분석하는 중입니다'), ind, p, ol, el('p', '각 단계는 서버가 실제로 끝낸 때에만 바뀝니다. 진행률(%)은 알 수 없는 단계가 있어 표시하지 않습니다.', 'stages-note'), cancel);
     s.append(box);
+    paintStages();
     return;
   }
   if (!S.error) return;
@@ -386,6 +428,26 @@ function applyCfg() {
   lockForm(!on);
 }
 
+// 한 줄에 JSON 하나씩 오는 응답을 읽는다. 마지막 'result' 줄을 돌려주고, 그 전의 줄은 진행 상황으로 반영한다.
+async function readStream(stream) {
+  const reader = stream.getReader(), dec = new TextDecoder();
+  let buf = '', result = null;
+  const handle = (line) => {
+    if (!line.trim()) return;
+    let e; try { e = JSON.parse(line); } catch { return; }
+    if (e.event === 'result') result = e; else applyEvent(e);
+  };
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, i)); buf = buf.slice(i + 1); }
+  }
+  handle(buf + dec.decode());
+  return result;
+}
+
 async function analyze(ev) {
   ev.preventDefault();
   if (S.busy) return;
@@ -397,16 +459,23 @@ async function analyze(ev) {
     if (!body.code) return formMsg('접근 코드를 입력하세요.', $('code'));
   }
   formMsg('');
-  Object.assign(S, { busy: true, stop: null, ctrl: new AbortController(), live: null, error: null, errIssues: [] });
-  const timer = setTimeout(() => { S.stop = 'timeout'; S.ctrl.abort(); }, 90000);
+  body.stream = true; // 진행 상황을 한 줄씩 받는다(서버가 지원하지 않으면 예전처럼 한 번에 받는다)
+  Object.assign(S, { busy: true, stop: null, ctrl: new AbortController(), live: null, error: null, errIssues: [], progress: freshProgress() });
+  const timer = setTimeout(() => { S.stop = 'timeout'; S.ctrl.abort(); }, WAIT_MS);
   const t0 = Date.now();
   const tick = setInterval(() => { const e = $('elapsed'); if (e) e.textContent = Math.floor((Date.now() - t0) / 1000); }, 1000);
-  lockForm(true); render(); $('cancel').focus(); announce('분석을 시작했습니다. 20초에서 60초 걸립니다.');
   let data = null, err = null;
   try {
+    lockForm(true); render(); $('cancel').focus(); announce('분석을 시작했습니다. 공고에 따라 1~2분 걸립니다.');
     const r = await fetch('/api/analyze', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: S.ctrl.signal });
-    data = await r.json().catch(() => null);
-    if (!data || typeof data !== 'object') err = { code: 'internal_error', message: `JSON 이 아닌 응답을 받았습니다 (HTTP ${r.status}).` };
+    if ((r.headers.get('content-type') || '').includes('ndjson') && r.body) {
+      const got = await readStream(r.body);
+      data = got && got.body;
+      if (!data || typeof data !== 'object') { data = null; err = { code: Date.now() - t0 >= WAIT_MS - 8000 ? 'timeout' : 'network' }; } // 결과 줄이 오기 전에 연결이 끊김
+    } else {
+      data = await r.json().catch(() => null);
+      if (!data || typeof data !== 'object') err = { code: 'internal_error', message: `JSON 이 아닌 응답을 받았습니다 (HTTP ${r.status}).` };
+    }
   } catch { err = { code: 'network' }; }
   clearTimeout(timer); clearInterval(tick);
   if (S.stop) err = { code: S.stop === 'timeout' ? 'timeout' : 'cancelled' }; // 응답 본문을 읽다 끊긴 경우도 포함

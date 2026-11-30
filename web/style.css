@@ -156,8 +156,14 @@ blockquote.none { color: var(--muted); font-style: italic; }
 .ind { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; position: relative; }
 .ind::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 35%; background: var(--accent); animation: slide 1.4s ease-in-out infinite; }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
-.stages { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; font-weight: 600; }
-.stages li:not(:last-child)::after { content: "→"; margin-left: 6px; color: var(--muted); font-weight: 400; }
+.stages { display: grid; gap: 6px; font-weight: 600; }
+.stg { display: grid; grid-template-columns: 18px minmax(0, 11em) 1fr; gap: 8px; align-items: baseline; }
+.stg .stg-sym { color: var(--muted); }
+.stg .stg-txt { font-weight: 400; color: var(--muted); font-size: 14px; }
+.stg[data-state="run"] .stg-sym, .stg[data-state="run"] .stg-name { color: var(--accent); }
+.stg[data-state="run"] .stg-txt { color: var(--ink); }
+.stg[data-state="done"] .stg-sym { color: var(--ok); }
+@media (max-width: 520px) { .stg { grid-template-columns: 18px 1fr; } .stg .stg-txt { grid-column: 2; } }
 .stages-note { font-size: 13px; color: var(--muted); }
 
 /* 처리 문제 그룹 */

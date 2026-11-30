@@ -12,7 +12,7 @@ os.environ.setdefault("OCR_ENABLED", "0")  # 서버리스에서는 PaddleOCR 를
 os.environ.setdefault("LLM_TIMEOUT", "20")  # LLM 한 번의 외부 호출 대기 상한(함수 전체 제한은 vercel.json 참조)
 os.environ.setdefault("DECISION_TIMEOUT", "15")
 
-from src import service  # noqa: E402
+from src import service, streaming  # noqa: E402
 
 MAX_BODY = 20_000
 
@@ -38,9 +38,24 @@ class handler(BaseHTTPRequestHandler):
             self._send(400, {"ok": False, "error": "bad_request", "message": "JSON 요청 본문이 필요합니다."})
             return
         client = (self.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+        if payload.get("stream") is True:  # 진행 상황을 한 줄씩 흘려보낸다. 없으면 예전처럼 한 번에 응답한다
+            early = service.precheck(payload, client)  # 접근 코드·요청 제한·주소 오류는 스트림을 열기 전에 정상 HTTP 상태로 응답한다
+            if early is not None:
+                self._send(streaming.status_of(early), early)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Accel-Buffering", "no")
+            self.end_headers()
+
+            def write(line: bytes) -> None:
+                self.wfile.write(line)
+                self.wfile.flush()
+            streaming.stream_analysis(service.run, payload, client, write)
+            return
         out = service.analyze(payload, client)
-        status = 200 if out.get("ok") else (403 if out.get("error") in ("disabled", "access_code_required", "rate_limited") else 422)
-        self._send(status, out)
+        self._send(streaming.status_of(out), out)
 
     def do_GET(self) -> None:  # noqa: N802
         self._send(200, {"ok": True, "enabled": os.environ.get("ANALYZE_ENABLED") == "1",

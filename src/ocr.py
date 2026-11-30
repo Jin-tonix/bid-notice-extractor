@@ -21,6 +21,7 @@ import re
 import statistics
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -255,9 +256,11 @@ _TEXT_KEYS = ("text", "text_content", "content", "label", "line", "value")
 class OcrBudget:
     """요청 하나가 쓸 수 있는 OCR 호출 수와 시간. 소진되면 남은 이미지는 건너뛰고 사유를 알린다(스레드 안전)."""
 
-    def __init__(self, max_calls: int, deadline: float):
+    def __init__(self, max_calls: int, deadline: float, on_use: Callable[[int], None] | None = None):
         self.remaining = max_calls
         self.deadline = deadline
+        self.used = 0
+        self._on_use = on_use  # 실제로 호출을 하나 쓸 때마다 지금까지 쓴 호출 수를 알린다
         self._lock = threading.Lock()
 
     def take(self) -> bool:
@@ -265,6 +268,12 @@ class OcrBudget:
             if self.remaining <= 0 or time.time() > self.deadline:
                 return False
             self.remaining -= 1
+            self.used += 1
+            if self._on_use:  # 쓴 순서대로 알린다(듣는 쪽은 큐에 넣기만 해야 한다)
+                try:
+                    self._on_use(self.used)
+                except Exception:  # noqa: BLE001 - 진행 표시가 OCR 을 막지 않는다
+                    pass
             return True
 
 

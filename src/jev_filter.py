@@ -2,6 +2,7 @@
 # Vercel AI Gateway 통합 Decisions API: POST {base}/decisions. 점수가 없으면 점수를 만들지 않는다.
 import os
 import time
+from collections.abc import Callable
 
 import requests
 from pydantic import BaseModel, Field
@@ -40,7 +41,7 @@ def _prob(answer: object) -> float | None:
 
 def score_jev(chunks: list[Chunk], notice_context: str, batch: int | None = None,
               base: str | None = None, key: str | None = None, model: str | None = None,
-              timeout: int | None = None) -> JevScores:
+              timeout: int | None = None, on_event: Callable[[dict], None] | None = None) -> JevScores:
     base = (base or os.environ.get("DECISION_BASE_URL", DEFAULT_BASE)).rstrip("/")
     key = key or os.environ.get("AI_GATEWAY_API_KEY") or os.environ.get("JEV_API_KEY", "")
     model = model or os.environ.get("DECISION_MODEL", DEFAULT_MODEL)
@@ -49,6 +50,7 @@ def score_jev(chunks: list[Chunk], notice_context: str, batch: int | None = None
     if not key:
         raise JevError("AI_GATEWAY_API_KEY / JEV_API_KEY not set")
     out = JevScores(model=model)
+    total_batches = -(-len(chunks) // batch)
     for i in range(0, len(chunks), batch):
         part = chunks[i:i + batch]
         questions = [{"type": "predicate", "name": c.chunk_id,
@@ -91,6 +93,11 @@ def score_jev(chunks: list[Chunk], notice_context: str, batch: int | None = None
                 out.missing.append(c.chunk_id)
             else:
                 out.scores[c.chunk_id] = p
+        if on_event:  # 판단 모델 호출 묶음 하나가 실제로 끝났을 때만 알린다
+            try:
+                on_event({"event": "progress", "stage": "filter", "what": "calls", "done": i // batch + 1, "total": total_batches})
+            except Exception:  # noqa: BLE001 - 진행 표시가 판단 모델 호출을 막지 않는다
+                pass
     return out
 
 

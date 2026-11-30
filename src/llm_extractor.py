@@ -2,7 +2,9 @@
 import json
 import os
 import re
+import threading
 import time
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 import requests
@@ -202,7 +204,8 @@ def _merge_stats(total: LLMStats, part: LLMStats) -> None:
 
 
 def extract(chunks: list[Chunk], notice_title: str, batch_chars: int = 5000,
-            retries: int = 3, deadline: float | None = None) -> tuple[ExtractionResult, LLMStats]:
+            retries: int = 3, deadline: float | None = None,
+            on_event: Callable[[dict], None] | None = None) -> tuple[ExtractionResult, LLMStats]:
     """chunk 묶음(batch)마다 한 번씩 LLM 을 부른다. 묶음은 동시에(기본 4개, LLM_PARALLEL) 보내고 결과는 묶음 순서대로 합친다."""
     stats = LLMStats()
     merged = ExtractionResult()
@@ -212,11 +215,23 @@ def extract(chunks: list[Chunk], notice_title: str, batch_chars: int = 5000,
     results: list[ExtractionResult | None] = [None] * len(batches)
     skipped: list[bool] = [False] * len(batches)
 
+    finished = {"n": 0}
+    done_lock = threading.Lock()
+
     def run(i: int) -> None:
-        if deadline is not None and time.time() > deadline:
-            skipped[i] = True  # 시간 상한: 시작하지 못한 batch 는 처리하지 않고 알린다
-            return
-        results[i] = _call(batches[i], notice_title, parts[i], retries, deadline)
+        try:
+            if deadline is not None and time.time() > deadline:
+                skipped[i] = True  # 시간 상한: 시작하지 못한 batch 는 처리하지 않고 알린다
+                return
+            results[i] = _call(batches[i], notice_title, parts[i], retries, deadline)
+        finally:
+            if on_event:  # 호출 묶음 하나가 실제로 끝났을 때(실패·건너뜀 포함) 센다. 번호를 올린 순서대로 알린다
+                with done_lock:
+                    finished["n"] += 1
+                    try:
+                        on_event({"event": "progress", "stage": "extract", "what": "calls", "done": finished["n"], "total": len(batches)})
+                    except Exception:  # noqa: BLE001 - 진행 표시가 추출을 막지 않는다
+                        pass
 
     workers = max(1, min(int(os.environ.get("LLM_PARALLEL", "4")), len(batches) or 1))
     with ThreadPoolExecutor(max_workers=workers) as pool:

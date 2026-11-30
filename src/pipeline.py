@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 from urllib.parse import urlparse
 from pathlib import Path
@@ -60,9 +61,20 @@ class PipelineResult(BaseModel):
     files: list[str] = Field(default_factory=list)
 
 
+def _safe(on_event: Callable[[dict], None] | None, event: dict) -> None:
+    """진행 이벤트를 보낸다. 받는 쪽이 실패해도 분석에는 영향이 없다."""
+    if on_event is None:
+        return
+    try:
+        on_event(event)
+    except Exception:  # noqa: BLE001
+        log.debug("progress listener failed", exc_info=True)
+
+
 def collect_chunks(page: NoticePage, raw: Path, warnings: list[str],
                    results: list[DownloadResult] | None = None,
-                   issues: list[Issue] | None = None) -> tuple[list[Chunk], list[str]]:
+                   issues: list[Issue] | None = None,
+                   on_event: Callable[[dict], None] | None = None) -> tuple[list[Chunk], list[str]]:
     issues = issues if issues is not None else []
     results = results if results is not None else download_all(page.attachments, raw)
     chunks: list[Chunk] = []
@@ -100,10 +112,22 @@ def collect_chunks(page: NoticePage, raw: Path, warnings: list[str],
             calls, secs = int(os.environ.get("OCR_MAX_CALLS", "24")), float(os.environ.get("OCR_BUDGET_S", "45"))
         except ValueError:
             calls, secs = 24, 45.0
-        budget = OcrBudget(calls, time.time() + secs)
+        budget = OcrBudget(calls, time.time() + secs, on_use=(lambda n: _safe(on_event, {"event": "progress", "stage": "parse", "what": "ocr_calls", "done": n})) if on_event else None)
     kw = {"budget": budget} if budget is not None else {}
+    total_files, finished, count_lock = len(jobs), [0], threading.Lock()
+    if on_event:  # 시작할 때 전체 파일 수를 알린다(실제로 센 값)
+        _safe(on_event, {"event": "progress", "stage": "parse", "what": "files", "done": 0, "total": total_files})
+
+    def parse_one(j: tuple[Path, int, str | None]) -> tuple[list[Chunk], Issue | None]:
+        out = parse_file(j[0], j[1], j[2], **kw)
+        if on_event:
+            with count_lock:  # 번호를 올린 순서대로 알린다(알림은 큐에 넣기만 하므로 오래 잡지 않는다)
+                finished[0] += 1
+                _safe(on_event, {"event": "progress", "stage": "parse", "what": "files", "done": finished[0], "total": total_files})
+        return out
+
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        parsed = list(pool.map(lambda j: parse_file(j[0], j[1], j[2], **kw), jobs))  # 결과는 파일 순서대로 돌려받는다
+        parsed = list(pool.map(parse_one, jobs))  # 결과는 파일 순서대로 돌려받는다
     for (path, _, _), (got, issue) in zip(jobs, parsed):
         if issue:
             warnings.append(f"{issue.kind}: {path.name}")
@@ -180,7 +204,8 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
                  jev_scores: JevScores | None = None, reuse_parse: bool = False,
                  max_llm_chunks: int | None = None, time_budget_s: float | None = None,
                  llm_batch: bool = False, strict: bool | None = None, data_dir: Path | None = None,
-                 max_score_chunks: int | None = None) -> PipelineResult:
+                 max_score_chunks: int | None = None,
+                 on_event: Callable[[dict], None] | None = None) -> PipelineResult:
     if variant not in ("A", "B", "C", "H"):
         raise ValueError(f"unknown variant: {variant}")
     t_start = time.time()
@@ -189,10 +214,17 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
     timings: dict[str, float] = {}
     warnings: list[str] = []
 
+    def begin(name: str) -> None:
+        _safe(on_event, {"event": "stage", "name": name, "state": "start"})
+
     def tick(name: str, t0: float) -> None:
         timings[name] = round(time.time() - t0, 2)
         on_step(name)
+        _safe(on_event, {"event": "stage", "name": name, "state": "done", "seconds": timings[name]})
 
+    ev = {"on_event": (lambda e: _safe(on_event, e))} if on_event else {}  # 듣는 쪽이 없으면 도우미는 예전과 똑같이 호출한다
+
+    begin("fetch")
     t0 = time.time()
     collected = collect_notice(url, strict=strict, deadline=net_deadline)
     issues: list[Issue] = list(collected.issues)
@@ -200,15 +232,17 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
         raise CollectionError(issues)
     page = collected.page
     tick("fetch", t0)
+    begin("download")
     t0 = time.time()
     results = download_all(page.attachments, data / "raw", strict=strict, deadline=net_deadline)
     tick("download", t0)
+    begin("parse")
     t0 = time.time()
     if reuse_parse and url in _PARSED:  # 실험에서 같은 공고를 여러 번 돌릴 때 파싱을 반복하지 않는다
         chunks, names, parse_issues = _PARSED[url]
     else:
         parse_issues = []
-        chunks, names = collect_chunks(page, data / "raw", warnings, results, parse_issues)
+        chunks, names = collect_chunks(page, data / "raw", warnings, results, parse_issues, **ev)
         if reuse_parse:
             _PARSED[url] = (chunks, names, parse_issues)
     issues += parse_issues
@@ -224,6 +258,7 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
         chunks = chunks[:max_score_chunks]
     tick("parse", t0)
 
+    begin("filter")
     t0 = time.time()
     scores: JevScores | None = None
     cands = chunks
@@ -233,7 +268,7 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
         thr = threshold if threshold is not None else float(os.environ.get("JEV_THRESHOLD", "0.5"))
         ctx = f"{page.title} / {page.agency} / {page.notice_no}"
         try:
-            scores = jev_scores or score_jev(cands, ctx)
+            scores = jev_scores or score_jev(cands, ctx, **ev)
             unscored = [c for c in cands if c.chunk_id in set(scores.missing)]
             cands = [c for c in cands if c in select_jev(cands, scores.scores, thr) or c in unscored]
             warnings += [f"jev gave no score for {m}; chunk kept unfiltered" for m in scores.missing]
@@ -250,11 +285,12 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
             cands = [c for c in cands if c.chunk_id in keep]
         else:
             cands = cands[:max_llm_chunks]
+    begin("extract")
     t0 = time.time()
     deadline = (t_start + time_budget_s) if time_budget_s else None
     if llm_batch:  # 라이브 분석: chunk 여러 개를 한 번에 보내 호출 수를 줄인다(무료 구간은 분당 요청 수가 적다)
         result, stats = extract(cands, page.title, batch_chars=int(os.environ.get("LLM_BATCH_CHARS", "6000")),
-                                deadline=deadline)
+                                deadline=deadline, **ev)
     else:
         result, stats = extract_per_chunk(cands, page.title, deadline)
     if stats.skipped_chunks:
@@ -264,6 +300,7 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
         issues.append(Issue(stage="parse", kind="llm_failed", subject="",
                             message=f"추출 모델 호출 {len(stats.errors)}번이 실패했습니다. 결과가 비었거나 일부일 수 있습니다."))
     tick("extract", t0)
+    begin("validate")
     t0 = time.time()
     result = normalize_result(result, chunks)
     result = validate(result, chunks, set(names))

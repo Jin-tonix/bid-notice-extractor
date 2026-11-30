@@ -7,6 +7,7 @@ import tempfile
 import threading
 import time
 from collections import defaultdict
+from collections.abc import Callable
 from pathlib import Path
 
 from src.collector.models import Issue
@@ -90,7 +91,9 @@ def _public(r: PipelineResult, seconds: float) -> dict:
     }
 
 
-def analyze(payload: dict, client: str = "") -> dict:
+def precheck(payload: dict, client: str = "") -> dict | None:
+    """분석을 시작하기 전의 검사(사용 가능, 접근 코드, 요청 횟수 제한, 주소). 걸리면 오류 본문을, 통과하면 None 을 돌려준다.
+    스트리밍 응답을 열기 전에 이것만 먼저 해서, 오류가 정상적인 HTTP 상태로 나가게 한다(요청 횟수는 한 번만 센다)."""
     if os.environ.get("ANALYZE_ENABLED") != "1":
         return _fail("disabled", "이 배포에서는 라이브 분석이 꺼져 있습니다. 저장된 결과를 보거나 로컬 앱에서 실행하세요.")
     code = os.environ.get("DEMO_CODE")
@@ -104,11 +107,17 @@ def analyze(payload: dict, client: str = "") -> dict:
     url = (payload or {}).get("url")
     if not isinstance(url, str) or len(url) > 2000 or not is_public_url(url, strict=True):
         return _fail("invalid_url", "공개된 http(s) 공고 주소를 입력해 주세요(내부망·로컬 주소는 사용할 수 없습니다).")
+    return None
+
+
+def run(payload: dict, client: str = "", on_event: Callable[[dict], None] | None = None) -> dict:
+    """사전 검사를 통과한 요청을 실제로 분석한다."""
+    url = payload["url"]
     t0 = time.time()
     work = Path(tempfile.mkdtemp(prefix="bidlens_"))  # 요청마다 따로 쓰고 끝나면 지운다(다른 요청과 섞이지 않는다)
     try:
         r = run_pipeline(url.strip(), "C",
-                         llm_batch=True, strict=True, data_dir=work,
+                         llm_batch=True, strict=True, data_dir=work, **({"on_event": on_event} if on_event else {}),
                          max_llm_chunks=int(os.environ.get("MAX_LLM_CHUNKS", DEFAULT_MAX_LLM_CHUNKS)),
                          max_score_chunks=int(os.environ.get("MAX_SCORE_CHUNKS", DEFAULT_MAX_SCORE_CHUNKS)),
                          time_budget_s=float(os.environ.get("TIME_BUDGET_S", DEFAULT_TIME_BUDGET_S)))
@@ -119,3 +128,7 @@ def analyze(payload: dict, client: str = "") -> dict:
     finally:
         shutil.rmtree(work, ignore_errors=True)
     return _public(r, time.time() - t0)
+
+
+def analyze(payload: dict, client: str = "", on_event: Callable[[dict], None] | None = None) -> dict:
+    return precheck(payload, client) or run(payload, client, on_event)
