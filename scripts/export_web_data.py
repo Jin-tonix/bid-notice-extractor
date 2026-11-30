@@ -1,8 +1,11 @@
 # 실험 결과를 정적 웹 페이지용 web/data/result.json 으로 내보낸다. 공고문 PDF 에서 나온 항목만 공개한다(ZIP 안 견적서에는 개인 이름이 있을 수 있다).
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from src.schemas import Contact, contact_rows  # noqa: E402
 IN_PRICE, OUT_PRICE = 0.09e-6, 1.10e-6  # alibaba/qwen3-next-80b-a3b-instruct 표시 단가(USD/token)
 VARIANT, THR = "C", 0.5
 LABELS = {"A": "A 전체 chunk -> LLM", "B": "B BM25+벡터 -> 판단모델 -> LLM", "C": "C 전체 -> 판단모델 -> LLM"}
@@ -48,10 +51,8 @@ def main() -> None:
     others = [{"condition": c["condition"], "category": c["category"], "verification": c["verification_status"],
                "quote": c["evidence_quote"], "location": loc(c["source_chunk_id"])}
               for c in res["other_conditions"] if c["source_chunk_id"] in public_chunks]
-    contacts = [{"organization": c["organization"], "name": c["name"], "phone": c["phone"], "email": c["email"],
-                 "purpose": c["purpose"], "verification": c["verification_status"],
-                 "quote": c["evidence_quote"], "location": loc(c["source_chunk_id"])}
-                for c in res.get("contacts", []) if c["source_chunk_id"] in public_chunks]
+    contacts = contact_rows([Contact.model_validate(c) for c in res.get("contacts", [])
+                             if c["source_chunk_id"] in public_chunks], loc)
     out = {
         "notice": {"title": notice["title"], "agency": notice["agency"], "notice_no": notice["notice_no"],
                    "posted": notice["posted"], "deadline": notice["deadline"],

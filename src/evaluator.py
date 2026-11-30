@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from src.schemas import Chunk, ExtractionResult
+from src.schemas import Chunk, ExtractionResult, contact_keys
 
 
 class Metrics(BaseModel):
@@ -80,24 +80,13 @@ def gold_items(gold: dict) -> tuple[list[dict], list[dict]]:
     return quals, docs
 
 
-def _contact_keys(phone: str, email: str) -> set[str]:
-    """전화번호는 숫자만, 이메일은 소문자로 맞춘다. 'not_found' 같은 빈 값은 키가 되지 않는다."""
-    keys = set()
-    digits = re.sub(r"\D", "", phone or "")
-    if len(digits) >= 7:
-        keys.add("tel:" + digits)
-    if "@" in (email or ""):
-        keys.add("mail:" + email.strip().lower())
-    return keys
-
-
 def _contact_metrics(gold: dict, result: ExtractionResult) -> dict:
     """정답 문의처와 예측을 1:1로 맞춘다. 이미 맞춘 정답과 같은 번호·주소를 또 낸 예측은 중복이라 오답으로 세지 않고 제외한다."""
     golds = gold.get("contacts")
     if golds is None:
         return {}
-    gkeys = [_contact_keys(g.get("phone", ""), g.get("email", "")) for g in golds]
-    pkeys = [k for k in (_contact_keys(c.phone, c.email) for c in result.contacts
+    gkeys = [contact_keys(g.get("phone", ""), g.get("email", "")) for g in golds]
+    pkeys = [k for k in (contact_keys(c.phone, c.email) for c in result.contacts
                          if c.verification_status == "verified") if k]
     used: set[int] = set()
     tp = dup = 0

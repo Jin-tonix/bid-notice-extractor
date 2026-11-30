@@ -1,4 +1,6 @@
 # 공통 데이터 모델: 청크, 추출 항목, 결과
+import re
+from collections.abc import Callable
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -86,3 +88,56 @@ class ExtractionResult(BaseModel):
     documents: list[SubmissionDoc] = Field(default_factory=list)
     other_conditions: list[OtherCondition] = Field(default_factory=list)
     contacts: list[Contact] = Field(default_factory=list)
+
+
+def contact_keys(phone: str, email: str) -> set[str]:
+    """전화번호는 숫자만, 이메일은 소문자로 맞춘 비교 키. 'not_found' 같은 빈 값은 키가 되지 않는다."""
+    keys = set()
+    digits = re.sub(r"\D", "", phone or "")
+    if len(digits) >= 7:
+        keys.add("tel:" + digits)
+    if "@" in (email or ""):
+        keys.add("mail:" + email.strip().lower())
+    return keys
+
+
+def contact_rows(contacts: list[Contact], loc: Callable[[str], str]) -> list[dict]:
+    """화면용: 같은 전화번호·이메일의 문의처 레코드를 한 줄로 묶는다. 기관·담당자·번호·이메일·용도·근거·위치는 서로 다른 값을 모두 남긴다. 채점은 묶기 전 레코드로 한다."""
+    groups: list[tuple[set[str], list[Contact]]] = []
+    for c in contacts:
+        keys = contact_keys(c.phone, c.email)
+        hit = next((g for g in groups if keys and g[0] & keys), None)
+        if hit:
+            hit[0].update(keys)
+            hit[1].append(c)
+        else:
+            groups.append((set(keys), [c]))
+
+    def uniq(vals: list[str], norm: Callable[[str], str] = lambda v: v) -> list[str]:
+        """비어 있거나 not_found 인 값은 빼고, 정규화한 값이 같은 것은 처음 나온 표기 하나만 남긴다."""
+        seen: dict[str, str] = {}
+        for v in vals:
+            if v and v != NOT_FOUND:
+                seen.setdefault(norm(v), v)
+        return list(seen.values())
+
+    digits = lambda v: re.sub(r"\D", "", v)  # noqa: E731
+    rows = []
+    for _, g in groups:
+        orgs = uniq([c.organization for c in g])
+        names = uniq([c.name for c in g])
+        phones = uniq([c.phone for c in g], digits)
+        emails = uniq([c.email for c in g], str.lower)
+        rows.append({
+            # 묶은 문의처의 기관·담당자·번호·이메일은 서로 다른 값을 모두 남기고, 화면용 문자열은 " / "로 잇는다
+            "organizations": orgs, "organization": " / ".join(orgs) or NOT_FOUND,
+            "names": names, "name": " / ".join(names) or NOT_FOUND,
+            "phones": phones, "phone": " / ".join(phones) or NOT_FOUND,
+            "emails": emails, "email": " / ".join(emails) or NOT_FOUND,
+            "purpose": " / ".join(uniq([c.purpose for c in g])) or NOT_FOUND,
+            "verification": "verified" if any(c.verification_status == "verified" for c in g) else g[0].verification_status,
+            "quote": "\n".join(uniq([c.evidence_quote for c in g])),
+            "location": ", ".join(uniq([loc(c.source_chunk_id) for c in g])),
+            "count": len(g),
+        })
+    return rows

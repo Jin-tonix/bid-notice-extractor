@@ -85,7 +85,7 @@ const NORM = {
   })),
   contact: (d) => list(d.contacts).map((x) => ({
     name: [x.organization, x.name].filter((v) => !miss(v)).join(' ') || '문의처', verification: x.verification, quote: x.quote, location: x.location,
-    meta: [['전화', x.phone], ['이메일', x.email], ['용도', x.purpose]].filter(([, v]) => !miss(v)),
+    meta: [['전화', x.phone], ['이메일', x.email], ['용도', x.purpose], ['같은 연락처로 묶은 근거', x.count > 1 ? `${x.count}곳` : null]].filter(([, v]) => !miss(v)),
   })),
 };
 

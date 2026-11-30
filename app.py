@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 
 from src.evaluator import evaluate, find_gold, gold_items
 from src.pipeline import STEPS, CollectionError, run_pipeline
+from src.schemas import contact_rows
 
 load_dotenv(".env")
 LABEL = {"fetch": "공고 페이지 수집", "download": "첨부파일 다운로드·압축 해제", "parse": "문서 파싱",
@@ -92,9 +93,9 @@ if r:
                    for c in r.result.other_conditions]
         st.dataframe(pd.DataFrame(oc_rows), use_container_width=True) if oc_rows else st.info("추출된 항목 없음")
     with tab[4]:
-        ct_rows = [{"기관·부서": c.organization, "담당자": c.name, "전화": c.phone, "이메일": c.email, "용도": c.purpose,
-                    "근거 검증": c.verification_status, "원문 인용": c.evidence_quote, "위치": where(c.source_chunk_id)}
-                   for c in r.result.contacts]
+        ct_rows = [{"기관·부서": c["organization"], "담당자": c["name"], "전화": c["phone"], "이메일": c["email"], "용도": c["purpose"],
+                    "근거 검증": c["verification"], "원문 인용": c["quote"], "위치": c["location"]}
+                   for c in contact_rows(r.result.contacts, where)]
         st.dataframe(pd.DataFrame(ct_rows), use_container_width=True) if ct_rows else st.info("추출된 문의처 없음")
     with tab[5]:
         failed = [x for x in q_rows + d_rows if x["근거 검증"] != "verified"]

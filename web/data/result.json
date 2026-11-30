@@ -318,44 +318,66 @@
  ],
  "contacts": [
   {
+   "organizations": [
+    "한국해양과학기술원 구매자산실"
+   ],
    "organization": "한국해양과학기술원 구매자산실",
+   "names": [
+    "성정은"
+   ],
    "name": "성정은",
+   "phones": [
+    "051-664-3016"
+   ],
    "phone": "051-664-3016",
+   "emails": [
+    "jeongeun@kiost.ac.kr"
+   ],
    "email": "jeongeun@kiost.ac.kr",
    "purpose": "견적요청 문의",
    "verification": "verified",
    "quote": "한국해양과학기술원 구매자산실 성정은 / TEL)051-664-3016, jeongeun@kiost.ac.kr",
-   "location": "공고문 PDF p.1"
+   "location": "공고문 PDF p.1",
+   "count": 1
   },
   {
-   "organization": "조달청 전자입찰 콜센터",
+   "organizations": [
+    "조달청 전자입찰 콜센터",
+    "조달청 전자조달 콜센터"
+   ],
+   "organization": "조달청 전자입찰 콜센터 / 조달청 전자조달 콜센터",
+   "names": [],
    "name": "not_found",
+   "phones": [
+    "1588-0800"
+   ],
    "phone": "1588-0800",
+   "emails": [],
    "email": "not_found",
-   "purpose": "전자입찰참가 희망업체 문의",
+   "purpose": "전자입찰참가 희망업체 문의 / 전자입찰시스템 안내",
    "verification": "verified",
-   "quote": "전자입찰참가 희망업체의 전산장비 준비부족 등의 사유로 전자입찰등록 및 투찰이 곤란한 경우에는 투찰시간 마감 24시간 이전에 조달청 전자입찰 콜센터 (전화: 지역번호 없 이 1588-0800)로 문의하시기 바라며,",
-   "location": "공고문 PDF p.5"
+   "quote": "전자입찰참가 희망업체의 전산장비 준비부족 등의 사유로 전자입찰등록 및 투찰이 곤란한 경우에는 투찰시간 마감 24시간 이전에 조달청 전자입찰 콜센터 (전화: 지역번호 없 이 1588-0800)로 문의하시기 바라며,\n전자입찰시스템 안내: 조달청 전자조달 콜센터(1588-0800)로 문의하시기 바랍니다.",
+   "location": "공고문 PDF p.5",
+   "count": 2
   },
   {
-   "organization": "조달청 전자조달 콜센터",
-   "name": "not_found",
-   "phone": "1588-0800",
-   "email": "not_found",
-   "purpose": "전자입찰시스템 안내",
-   "verification": "verified",
-   "quote": "전자입찰시스템 안내: 조달청 전자조달 콜센터(1588-0800)로 문의하시기 바랍니다.",
-   "location": "공고문 PDF p.5"
-  },
-  {
+   "organizations": [
+    "한국해양과학기술원 내 감사부"
+   ],
    "organization": "한국해양과학기술원 내 감사부",
+   "names": [],
    "name": "not_found",
+   "phones": [
+    "051-664-3014"
+   ],
    "phone": "051-664-3014",
+   "emails": [],
    "email": "not_found",
    "purpose": "부당한 요구 신고",
    "verification": "verified",
    "quote": "입찰 및 계약과 관련하여 한국해양과학기술원 직원이 금품, 향응 등 부당한 요구를 할 경 우 한국해양과학기술원내 감사부(051-664-3014)에 신고하여 주시기 바랍니다.",
-   "location": "공고문 PDF p.5"
+   "location": "공고문 PDF p.5",
+   "count": 1
   }
  ],
  "experiments": [
