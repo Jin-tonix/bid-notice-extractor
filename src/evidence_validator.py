@@ -63,6 +63,23 @@ def _canonical_quote(quote: str, source_text: str, anchors: list[str] | None = N
         excerpt = _source_excerpt(source_text, offsets, pos, end)
         return (excerpt, method) if excerpt else (quote, "failed")
 
+    # 모델이 두 구절을 '...' 로 이어 인용한 경우: 조각이 모두 원문에 순서대로 있어야 하고, 가장 긴 조각의 원문 구절로 바꾼다.
+    pieces = [_norm(p) for p in re.split(r"\.{2,}|…", quote)]
+    pieces = [p for p in pieces if p]
+    if len(pieces) > 1 and all(len(p) >= MIN_QUOTE for p in pieces):
+        cursor, spans = 0, []
+        for p in pieces:
+            at = source_norm.find(p, cursor)
+            if at < 0:
+                break
+            spans.append((at, at + len(p)))
+            cursor = at + len(p)
+        else:
+            a, b = max(spans, key=lambda sp: sp[1] - sp[0])
+            excerpt = _source_excerpt(source_text, offsets, a, min(b, a + MAX_QUOTE_CHARS))
+            return (excerpt, "recovered") if excerpt else (quote, "failed")
+        return quote, "failed"
+
     # 표현이 일부 달라도 32자 이상 연속으로 원문과 일치하는 구절만 복구한다.
     match = SequenceMatcher(None, q_norm, source_norm, autojunk=False).find_longest_match(
         0, len(q_norm), 0, len(source_norm)

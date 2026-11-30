@@ -463,7 +463,7 @@ async function analyze(ev) {
   } else {
     S.live = data;
     const found = NORM.qual(data).length + NORM.docs(data).length + NORM.cond(data).length;
-    S.tab = list(data.issues).length && found < 3 ? 'issues' : 'qual'; // 결과가 적고 문제가 있으면 문제 탭부터
+    S.tab = list(data.issues).length && found < 3 ? 'issues' : 'all'; // 결과가 적고 문제가 있으면 문제 탭부터
   }
   $('q').value = ''; $('st').value = '';
   applyCfg(); render();
