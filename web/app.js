@@ -245,17 +245,22 @@ function renderTabs() {
   });
 }
 
-// 첫 탭: 세 종류 항목을 원문 인용과 위치까지 한 화면에 모은다.
+// 첫 탭: 참여자격·제출서류·기타 조건의 내용만 목록으로 한 화면에 보여준다(근거·위치는 각 탭에서 확인).
 function overview(d) {
-  const out = document.createDocumentFragment();
+  const out = el('div', null, 'ov-grid');
   SECTIONS.forEach(([k, name]) => {
     const items = NORM[k](d);
     const shown = filterItems(items);
     const sec = el('section', null, 'ov');
-    sec.append(el('h2', `${name} ${items.length}건`, 'ov-h'));
-    if (!items.length) sec.append(empty(`${name}이 추출되지 않았습니다`, '공고에 해당 내용이 없거나 추출하지 못했습니다.'));
-    else if (!shown.length) sec.append(empty('조건에 맞는 항목이 없습니다', '검색어나 상태 필터를 바꿔 보세요.'));
-    shown.forEach((it) => sec.append(card(it, 'h3')));
+    sec.append(el('h2', name, 'ov-h'));
+    sec.firstChild.append(el('span', String(items.length), 'ov-n'));
+    if (!items.length) sec.append(el('p', '추출된 항목이 없습니다.', 'ov-none'));
+    else if (!shown.length) sec.append(el('p', '검색어에 맞는 항목이 없습니다.', 'ov-none'));
+    else {
+      const ul = el('ul', null, 'ov-list');
+      shown.forEach((it) => ul.append(el('li', val(it.name))));
+      sec.append(ul);
+    }
     out.append(sec);
   });
   return out;
@@ -265,7 +270,7 @@ function renderPanel() {
   const p = $('panel');
   p.replaceChildren();
   p.setAttribute('aria-labelledby', `tab-${S.tab}`);
-  $('st').hidden = !['all', 'qual', 'docs'].includes(S.tab);
+  $('st').hidden = !['qual', 'docs'].includes(S.tab);
   $('dl-json').disabled = $('dl-csv').disabled = !S.live;
   if (S.tab === 'issues') {
     p.append(issues().length ? issueGroups(issues()) : empty('처리 문제가 없습니다', S.live ? '건너뛰거나 실패한 파일이 보고되지 않았습니다.' : '분석을 실행하면 건너뛴 파일과 실패 원인이 여기에 나옵니다.'));

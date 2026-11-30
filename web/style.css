@@ -213,6 +213,10 @@ thead th { background: var(--surface2); font-weight: 700; }
   .ind::after { width: 100%; opacity: .5; }
 }
 
-.ov { margin: 0 0 28px; }
-.ov-h { font-size: 1.15rem; margin: 20px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--line, #d6dde3); }
+.ov-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; padding: 8px 0 24px; }
+.ov { background: var(--card, #fff); border: 1px solid var(--line, #d6dde3); border-radius: 10px; padding: 16px 18px; }
+.ov-h { font-size: 1.1rem; margin: 0 0 12px; padding-bottom: 8px; border-bottom: 2px solid var(--line, #d6dde3); display: flex; align-items: center; gap: 8px; }
+.ov-n { font-size: .85rem; font-weight: 600; background: var(--chip, #e8eef2); border-radius: 999px; padding: 1px 9px; }
+.ov-list { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.5; }
+.ov-none { color: var(--muted, #5b6770); margin: 0; }
 .tabhint { color: var(--muted, #5b6770); font-size: .9rem; margin: 0 0 12px; }
