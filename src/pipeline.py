@@ -1,5 +1,6 @@
 # 전체 파이프라인: 수집 -> 파싱 -> 필터(A/B/C/H) -> Qwen 추출 -> 근거 검증
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 import json
 import logging
 import os
@@ -12,6 +13,7 @@ from typing import Callable
 from pydantic import BaseModel, Field
 
 from src.chunker import MAX_CHARS, _split_long, parse_file
+from src.ocr import OcrBudget
 from src.downloader import DownloadResult, download_all
 from src.evidence_validator import validate
 from src.postprocess import normalize_result
@@ -84,8 +86,25 @@ def collect_chunks(page: NoticePage, raw: Path, warnings: list[str],
         for path, archive in members:
             idx += 1
             jobs.append((path, idx, archive))
-    for path, idx_, archive in jobs:
-        got, issue = parse_file(path, idx_, archive)
+    # 이미지 인식 모델(OCR_BACKEND=gateway)로 읽을 때만 파일을 동시에 읽고 OCR 호출 수·시간 상한을 둔다.
+    # PaddleOCR 엔진은 한 번에 하나만 쓰므로 동작이 달라지지 않는다.
+    gateway = os.environ.get("OCR_BACKEND") == "gateway"
+    try:
+        workers = int(os.environ.get("PARSE_PARALLEL", "4")) if gateway else 1
+    except ValueError:
+        workers = 4 if gateway else 1
+    workers = max(1, min(workers, len(jobs) or 1))
+    budget = None
+    if gateway:
+        try:
+            calls, secs = int(os.environ.get("OCR_MAX_CALLS", "24")), float(os.environ.get("OCR_BUDGET_S", "45"))
+        except ValueError:
+            calls, secs = 24, 45.0
+        budget = OcrBudget(calls, time.time() + secs)
+    kw = {"budget": budget} if budget is not None else {}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        parsed = list(pool.map(lambda j: parse_file(j[0], j[1], j[2], **kw), jobs))  # 결과는 파일 순서대로 돌려받는다
+    for (path, _, _), (got, issue) in zip(jobs, parsed):
         if issue:
             warnings.append(f"{issue.kind}: {path.name}")
             issues.append(issue)

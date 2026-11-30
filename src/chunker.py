@@ -1,5 +1,6 @@
 # 청킹: PDF는 항목·문단 단위, XLSX는 행 단위(헤더 반복)로 묶고 출처를 보존한다
 import logging
+import threading
 import os
 import re
 from pathlib import Path
@@ -8,7 +9,7 @@ import pymupdf
 from openpyxl.utils import get_column_letter
 
 from src.collector.models import Issue
-from src.ocr import OcrLine, OcrUnavailable, lines_to_rows, recognize
+from src.ocr import OcrBudget, OcrLine, OcrUnavailable, lines_to_rows, recognize
 from src.parser import Sheet, hwpx_images, parse_hwp, parse_hwpx, parse_xlsx
 from src.schemas import Chunk, Source
 
@@ -93,18 +94,27 @@ def _ocr_chunks(lines: list[OcrLine], path: Path, doc_idx: int, kind: str, archi
         if not buf:
             return
         used = [ln for _, row in buf for ln in row]
+        if used[0].engine and not used[0].has_box:  # 이미지 인식 모델이 글자만 준 경우: 좌표·신뢰도 가짜 값을 채우지 않는다
+            chunks.append(Chunk(
+                chunk_id=f"doc_{doc_idx:02d}_{id_prefix}_{len(chunks) + 1:03d}",
+                text="\n".join(t for t, _ in buf),
+                source=Source(filename=path.name, file_type=kind, page=page, archive=archive, image_path=image_path,
+                              ocr_engine=used[0].engine)))
+            buf, size = [], 0
+            return
         xs0, ys0 = min(ln.bbox[0] for ln in used), min(ln.bbox[1] for ln in used)
         xs1, ys1 = max(ln.bbox[2] for ln in used), max(ln.bbox[3] for ln in used)
         chunks.append(Chunk(
             chunk_id=f"doc_{doc_idx:02d}_{id_prefix}_{len(chunks) + 1:03d}",
             text="\n".join(t for t, _ in buf),
             source=Source(filename=path.name, file_type=kind, page=page, archive=archive, image_path=image_path,
-                          ocr_confidence=round(sum(ln.confidence for ln in used) / len(used), 3),
-                          bbox=[xs0, ys0, xs1, ys1]),
-            ocr_lines=[ln.model_dump(exclude_none=True) for ln in used]))
+                          ocr_confidence=None if used[0].engine else round(sum(ln.confidence for ln in used) / len(used), 3),
+                          bbox=[xs0, ys0, xs1, ys1], ocr_engine=used[0].engine),
+            ocr_lines=[ln.model_dump(exclude_none=True, exclude=None if not ln.has_box else {"has_box"}) for ln in used]))
         buf, size = [], 0
 
-    for text, row in lines_to_rows(lines):
+    rows = [(ln.text, [ln]) for ln in lines if ln.text.strip()] if lines and lines[0].engine and not lines[0].has_box else lines_to_rows(lines)
+    for text, row in rows:
         if buf and size + len(text) > MAX_CHARS:
             flush()
         buf.append((text, row))
@@ -113,20 +123,45 @@ def _ocr_chunks(lines: list[OcrLine], path: Path, doc_idx: int, kind: str, archi
     return chunks
 
 
-def _pdf_chunks(path: Path, doc_idx: int, archive: str | None) -> tuple[list[Chunk], int, int]:
+_MUPDF_LOCK = threading.Lock()  # PyMuPDF 는 여러 스레드에서 동시에 쓰면 안전하지 않다: 파일을 동시에 읽어도 PyMuPDF 작업은 한 번에 하나만 한다
+
+
+def _take(budget: OcrBudget | None) -> None:
+    if budget is not None and not budget.take():
+        raise OcrUnavailable("요청 하나가 쓸 수 있는 OCR 호출 수나 시간 상한에 닿아 건너뛰었습니다")
+
+
+def _pdf_chunks(path: Path, doc_idx: int, archive: str | None, budget: OcrBudget | None = None) -> tuple[list[Chunk], int, int]:
     out: list[Chunk] = []
     ocr_done = skipped = unavailable = 0
     section: str | None = None
-    with pymupdf.open(path) as doc:
-        for page_no, page in enumerate(doc, start=1):
-            text = page.get_text()
-            if is_scanned_page(page, text):
-                if ocr_done >= MAX_OCR_PAGES:
+    with _MUPDF_LOCK:
+        doc = pymupdf.open(path)
+        n_pages = len(doc)
+    try:
+        for page_no in range(1, n_pages + 1):
+            png: bytes | None = None
+            render_failed = False
+            with _MUPDF_LOCK:  # 페이지 읽기·렌더링만 잠그고, 느린 OCR 호출은 잠금 밖에서 한다
+                page = doc[page_no - 1]
+                text = page.get_text()
+                scanned = is_scanned_page(page, text)
+                if scanned and ocr_done < MAX_OCR_PAGES:
+                    try:
+                        png = page.get_pixmap(dpi=200).tobytes("png")
+                    except Exception as e:  # 페이지 하나의 렌더링 실패가 다른 페이지를 버리지 않게 한다
+                        log.error("render failed on page %s of %s: %s", page_no, path.name, e)
+                        render_failed = True
+            if render_failed:
+                continue
+            if scanned:
+                if png is None:
                     skipped += 1  # 페이지 수가 많은 스캔 PDF 는 앞쪽만 OCR 하고 나머지는 건너뛴 사실을 알린다
                     continue
                 ocr_done += 1
                 try:
-                    lines = _ocr_pdf_page(page, page_no, path.name)
+                    _take(budget)
+                    lines = _ocr_pdf_page(png, page_no, path.name)
                 except OcrUnavailable:
                     unavailable += 1  # 이 환경에서는 OCR 을 쓸 수 없다: 건너뛰고 알린다
                     continue
@@ -145,12 +180,14 @@ def _pdf_chunks(path: Path, doc_idx: int, archive: str | None) -> tuple[list[Chu
                     text=body,
                     source=Source(filename=path.name, file_type="pdf", page=page_no, section=sec, archive=archive),
                 ))
+    finally:
+        with _MUPDF_LOCK:
+            doc.close()
     return out, skipped, unavailable
 
 
-def _ocr_pdf_page(page: "pymupdf.Page", page_no: int, filename: str) -> list[OcrLine]:
-    pix = page.get_pixmap(dpi=200)
-    return recognize(pix.tobytes("png"), page_number=page_no, source_filename=filename)
+def _ocr_pdf_page(png: bytes, page_no: int, filename: str) -> list[OcrLine]:
+    return recognize(png, page_number=page_no, source_filename=filename)
 
 
 def _lines_chunks(lines: list[str], path: Path, doc_idx: int, kind: str,
@@ -163,12 +200,13 @@ def _lines_chunks(lines: list[str], path: Path, doc_idx: int, kind: str,
     ]
 
 
-def _hwpx_chunks(path: Path, doc_idx: int, archive: str | None) -> tuple[list[Chunk], int]:
+def _hwpx_chunks(path: Path, doc_idx: int, archive: str | None, budget: OcrBudget | None = None) -> tuple[list[Chunk], int]:
     """XML 본문은 본문대로, 안에 든 이미지는 이미지별로 OCR 해서 별도 chunk 로 만든다(본문에 이어 붙이지 않는다)."""
     chunks = _lines_chunks(parse_hwpx(path), path, doc_idx, "hwpx", archive, "body")
     unavailable = 0
     for k, (name, data) in enumerate(hwpx_images(path), start=1):
         try:
+            _take(budget)
             lines = recognize(data, source_filename=path.name, image_path=name)
         except OcrUnavailable:
             unavailable += 1
@@ -241,7 +279,8 @@ def sniff_kind(path: Path) -> str:
     return next((k for sig, k in MAGIC if head.startswith(sig)), "unknown")
 
 
-def parse_file(path: Path, doc_index: int, archive: str | None = None) -> tuple[list[Chunk], Issue | None]:
+def parse_file(path: Path, doc_index: int, archive: str | None = None,
+               budget: OcrBudget | None = None) -> tuple[list[Chunk], Issue | None]:
     """파일 하나를 chunk 로 만든다. 실패하거나 지원하지 않으면 파일명과 사유가 담긴 Issue 를 함께 돌려준다."""
     suffix = path.suffix.lower()
     if suffix not in SUPPORTED:
@@ -253,7 +292,7 @@ def parse_file(path: Path, doc_index: int, archive: str | None = None) -> tuple[
                          message=f"확장자는 {suffix}인데 실제 형식은 {actual}입니다")
     try:
         if suffix == ".pdf":
-            chunks, skipped, unavailable = _pdf_chunks(path, doc_index, archive)
+            chunks, skipped, unavailable = _pdf_chunks(path, doc_index, archive, budget)
             if unavailable:
                 return chunks, Issue(stage="parse", kind="ocr_unavailable", subject=path.name,
                                      message=f"이 환경에서는 OCR 을 쓸 수 없어 스캔 페이지 {unavailable}장을 건너뛰었습니다")
@@ -265,11 +304,12 @@ def parse_file(path: Path, doc_index: int, archive: str | None = None) -> tuple[
         elif suffix == ".hwp":
             chunks = _lines_chunks(parse_hwp(path), path, doc_index, "hwp", archive, "body")
         elif suffix == ".hwpx":
-            chunks, unavailable = _hwpx_chunks(path, doc_index, archive)
+            chunks, unavailable = _hwpx_chunks(path, doc_index, archive, budget)
             if unavailable and not chunks:
                 return chunks, Issue(stage="parse", kind="ocr_unavailable", subject=path.name,
                                      message=f"이 환경에서는 OCR 을 쓸 수 없어 이미지 {unavailable}개를 건너뛰었습니다")
         else:
+            _take(budget)
             chunks = _ocr_chunks(recognize(path, source_filename=path.name), path, doc_index, "image-ocr", archive, "ocr")
     except OcrUnavailable as e:
         return [], Issue(stage="parse", kind="ocr_unavailable", subject=path.name,

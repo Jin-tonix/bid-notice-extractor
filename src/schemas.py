@@ -25,6 +25,7 @@ class Source(BaseModel):
     image_path: str | None = None
     ocr_confidence: float | None = None
     bbox: list[float] | None = None
+    ocr_engine: str | None = None  # gateway:<모델> 이면 이미지 인식 모델이 읽은 것이라 신뢰도·좌표가 없다
 
 
 class Chunk(BaseModel):

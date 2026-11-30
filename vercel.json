@@ -6,7 +6,7 @@
   "outputDirectory": "web",
   "functions": {
     "api/analyze.py": {
-      "maxDuration": 120,
+      "maxDuration": 180,
       "excludeFiles": "{tests/**,docs/**,scripts/**,data/**,web/**,.superpowers/**,.venv/**,**/*.md}"
     }
   }
