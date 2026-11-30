@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("BIDLENS_DATA_DIR", "/tmp/bidlens")  # 서버리스는 /tmp 만 쓸 수 있다
 os.environ.setdefault("BIDLENS_STRICT_NET", "1")  # 내부망 주소로 향하는 요청 차단
 os.environ.setdefault("OCR_ENABLED", "0")  # 서버리스에서는 PaddleOCR 를 쓰지 않는다(로컬 앱에서만)
-os.environ.setdefault("LLM_TIMEOUT", "20")  # 함수 제한 시간(60초) 안에 끝나도록 외부 호출 대기를 짧게 한다
+os.environ.setdefault("LLM_TIMEOUT", "20")  # LLM 한 번의 외부 호출 대기 상한(함수 전체 제한은 vercel.json 참조)
 os.environ.setdefault("DECISION_TIMEOUT", "15")
 
 from src import service  # noqa: E402
