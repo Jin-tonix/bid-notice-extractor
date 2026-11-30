@@ -49,8 +49,9 @@ def test_contract_documents_are_contract_execution_and_required():
         assert "입금" in d["note"]  # 물품대금은 납품 후 각 제품사양서별로 입금된다는 원문 메모
 
 
-def test_reference_documents_are_not_submission_items():
+def test_buyer_product_reference_attachments_are_outside_gold_scope():
     gold = json.loads(GOLD.read_text(encoding="utf-8"))
-    labels = " ".join(d["label"] for d in gold["submission_documents"] + gold["contract_documents"])
-    assert "제품사양서(규격서)" not in labels and "물품내역서" not in labels.replace("물품내역서 금액", "")
-    assert len(gold["reference_documents"]) == 2
+    assert "reference_documents" not in gold
+    assert "cross_document_conflicts" not in gold
+    q4 = next(q for q in gold["participation_requirements"] if q["id"] == "Q4")
+    assert "태블릿" in q4["quote"] and "review_note" not in q4
