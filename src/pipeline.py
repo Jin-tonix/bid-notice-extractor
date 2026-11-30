@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from src.chunker import MAX_CHARS, _split_long, parse_file
 from src.downloader import DownloadResult, download_all
 from src.evidence_validator import validate
+from src.postprocess import normalize_result
 from src.collector.collect import collect_notice
 from src.collector.models import Issue, NoticePage
 from src.jev_filter import JevError, JevScores, score_jev, select_jev
@@ -242,6 +243,7 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
                             message=f"시간 상한으로 {stats.skipped_chunks}개 chunk 는 처리하지 못했습니다(일부 결과)"))
     tick("extract", t0)
     t0 = time.time()
+    result = normalize_result(result, chunks)
     result = validate(result, chunks, set(names))
     tick("validate", t0)
     return PipelineResult(

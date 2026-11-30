@@ -22,15 +22,19 @@ Use ONLY the given excerpts. Return JSON only, matching the given schema.
   inspectors, signers or officials who merely appear in the text. Copy organization, name, phone, e-mail and purpose
   exactly as written, otherwise not_found. evidence_quote must contain that phone number or e-mail address.
 - requirement_status: required, conditional (applies only in a stated case), recommended, or unclear.
+  Mark an item conditional whenever its own clause limits it with wording such as "if applicable", "when necessary",
+  "when requested", "only for", "if not registered", or "where the party differs". A nearby "must submit" does not
+  cancel that condition. Use required only when the duty applies without an extra condition.
 - submission_stage: bid_submission (submitted with or before the bid), awardee_only (required only from the selected
   awardee, or only when the issuer requests it after award), contract_execution (submitted or issued during contract,
   delivery or payment), or unclear. Never label an awardee-only or contract-stage paper as bid_submission.
-- submitted_by: bidder, awardee, contractor (the party under contract), or unclear.
+- submitted_by: bidder for bid_submission, awardee for awardee_only, contractor for contract_execution only when the
+  source identifies the party under contract; otherwise use unclear.
 - submission_method and copies_or_format: copy them only if the text states them, otherwise write not_found.
 - applies_to: the party or case the condition applies to, otherwise not_found. Never guess; if the text does not say,
   use not_found or unclear. Never invent items.
 - source_chunk_id must be one of the given chunk ids.
-- evidence_quote must be copied verbatim from that chunk (a contiguous span, no edits), at most 60 characters, taken from the start of the clause.
+- evidence_quote must be a contiguous span copied exactly from that chunk, at most 60 characters. Choose the shortest span that identifies the clause; include the condition phrase when it determines whether the duty applies. Never rewrite or paraphrase it.
 - Write item, document and condition names in the same language as the excerpts (Korean for Korean notices), never in English.
 - Keep item names under 30 characters. Leave description, conditions and exceptions empty unless essential.
 - If one sentence lists several documents or conditions, return one separate item for each.
@@ -76,6 +80,7 @@ def _schema() -> dict:
     for d in schema.get("$defs", {}).values():
         props = d.get("properties", {})
         props.pop("verification_status", None)
+        props.pop("evidence_match", None)
         req = d.setdefault("required", [])
         req += [k for k in must_choose if k in props and k not in req]
     return schema

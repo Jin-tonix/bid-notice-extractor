@@ -140,8 +140,18 @@ def evaluate(gold: dict, result: ExtractionResult, candidates: list[Chunk],
     precision = tp / n_pred if n_pred else 0.0
     recall = tp / len(golds) if golds else 0.0
     f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
-    cand_text = _n(" ".join(c.text for c in candidates))
-    cand_hit = sum(1 for _, g in golds if _n(g["quote"]) in cand_text)
+    # 정답 항목의 대표 인용문뿐 아니라 보조 인용문과 분리 언급도 후보 재현율에 반영한다.
+    candidate_texts = [_n(c.text) for c in candidates]
+
+    def gold_quotes(item: dict) -> list[str]:
+        quotes = [item.get("quote", ""), *item.get("alt_quotes", [])]
+        quotes += [m.get("quote", "") for m in item.get("mentions", [])]
+        return [q for q in quotes if q]
+
+    cand_hit = sum(
+        1 for _, g in golds
+        if any(_n(q) in text for q in gold_quotes(g) for text in candidate_texts)
+    )
     verified = sum(1 for p in preds if p[2] == "verified")
     return Metrics(
         tp=tp, fp=fp, fn=fn, n_gold=len(golds), n_pred=n_pred,

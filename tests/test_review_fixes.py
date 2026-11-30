@@ -116,3 +116,120 @@ def test_per_chunk_mode_forces_source_chunk_id(tmp_path, monkeypatch):
     with patch("src.pipeline.extract", return_value=(ExtractionResult(qualifications=[q]), LLMStats())):
         res, _ = P.extract_per_chunk([_chunk("real")], "t")
     assert res.qualifications[0].source_chunk_id == "real"
+
+
+# Regression tests: source evidence grounding and conditional-stage handling.
+def test_long_quote_is_shortened_to_an_exact_source_excerpt():
+    from src.evidence_validator import validate
+    from src.schemas import Chunk, ExtractionResult, Source, SubmissionDoc
+    text = "가. 계약상대자는 거래명세서 및 세금계산서를 각 제품별로 발급하여야 합니다."
+    chunk = Chunk(chunk_id="c1", text=text, source=Source(filename="a.pdf", file_type="pdf", page=4))
+    result = validate(ExtractionResult(documents=[SubmissionDoc(
+        document_name="거래명세서", source_chunk_id="c1", evidence_quote=text
+    )]), [chunk], {"a.pdf"})
+    item = result.documents[0]
+    assert item.verification_status == "verified"
+    assert item.evidence_match in {"exact", "normalized"}
+    assert len(item.evidence_quote) <= 60 and item.evidence_quote in text
+
+
+def test_quote_with_minor_wording_difference_recovers_only_a_long_source_span():
+    from src.evidence_validator import validate
+    from src.schemas import Chunk, ExtractionResult, Source, SubmissionDoc
+    text = "견적서 제출자가 공급하려는 물품의 규격과 품질이 참고 모델보다 동등 이상이면 객관적 증빙자료를 제출해야 합니다."
+    chunk = Chunk(chunk_id="c1", text=text, source=Source(filename="a.pdf", file_type="pdf", page=3))
+    altered = "견적서 제출자가 공급하고자 하는 물품의 규격과 품질이 참고 모델보다 동등 이상이면 객관적 증빙자료를 제출해야 합니다."
+    result = validate(ExtractionResult(documents=[SubmissionDoc(
+        document_name="증빙자료", source_chunk_id="c1", evidence_quote=altered
+    )]), [chunk], {"a.pdf"})
+    item = result.documents[0]
+    assert item.verification_status == "verified"
+    assert item.evidence_match == "recovered"
+    assert item.evidence_quote in text and len(item.evidence_quote) <= 60
+
+
+def test_short_common_overlap_is_not_recovered():
+    from src.evidence_validator import validate
+    from src.schemas import Chunk, ExtractionResult, Source, SubmissionDoc
+    text = "입찰자는 정해진 기한 안에 서류를 제출하여야 합니다."
+    chunk = Chunk(chunk_id="c1", text=text, source=Source(filename="a.pdf", file_type="pdf", page=1))
+    result = validate(ExtractionResult(documents=[SubmissionDoc(
+        document_name="가짜 서류", source_chunk_id="c1", evidence_quote="관계자는 서류를 제출해야만 합니다."
+    )]), [chunk], {"a.pdf"})
+    assert result.documents[0].verification_status == "failed"
+    assert result.documents[0].evidence_match == "failed"
+
+
+def test_contact_excerpt_keeps_the_phone_number():
+    from src.evidence_validator import validate
+    from src.schemas import Chunk, Contact, ExtractionResult, Source
+    text = "문의: 구매 담당자 051-664-3016으로 연락하시기 바랍니다."
+    chunk = Chunk(chunk_id="c1", text=text, source=Source(filename="a.pdf", file_type="pdf", page=1))
+    result = validate(ExtractionResult(contacts=[Contact(
+        name="담당자", phone="051-664-3016", source_chunk_id="c1",
+        evidence_quote="문의: 구매 담당자 051-664-3016으로 연락하시기 바랍니다."
+    )]), [chunk], {"a.pdf"})
+    item = result.contacts[0]
+    assert item.verification_status == "verified" and "051-664-3016" in item.evidence_quote
+
+
+def test_conditional_cues_override_required_and_submitter_follows_stage():
+    from src.postprocess import normalize_result
+    from src.schemas import Chunk, ExtractionResult, Qualification, Source, SubmissionDoc
+    chunk = Chunk(chunk_id="c1", text=(
+        "가. 미등록 업체는 전자입찰시스템에 사용자 등록을 하여야 합니다. "
+        "나. 필요한 경우 보증서를 제출하여야 합니다. "
+        "다. 계약상대자는 거래명세서를 발급하여야 합니다. "
+        "라. 요청하는 경우 낙찰대상자는 증빙서류를 제출하여야 합니다."
+    ), source=Source(filename="notice.pdf", file_type="pdf", page=2))
+    result = ExtractionResult(
+        qualifications=[Qualification(item="사용자 등록", requirement_status="required", source_chunk_id="c1",
+                                       evidence_quote="미등록 업체는 전자입찰시스템에 사용자 등록을 하여야 합니다.")],
+        documents=[
+            SubmissionDoc(document_name="보증서", requirement_status="required", submission_stage="contract_execution",
+                          submitted_by="bidder", source_chunk_id="c1", evidence_quote="필요한 경우 보증서를 제출하여야 합니다."),
+            SubmissionDoc(document_name="거래명세서", requirement_status="required", submission_stage="contract_execution",
+                          submitted_by="bidder", source_chunk_id="c1", evidence_quote="계약상대자는 거래명세서를 발급하여야 합니다."),
+            SubmissionDoc(document_name="증빙서류", requirement_status="required", submission_stage="awardee_only",
+                          submitted_by="bidder", source_chunk_id="c1", evidence_quote="요청하는 경우 낙찰대상자는 증빙서류를 제출하여야 합니다."),
+        ],
+    )
+    normalized = normalize_result(result, [chunk])
+    assert normalized.qualifications[0].requirement_status == "conditional"
+    assert normalized.documents[0].requirement_status == "conditional"
+    assert normalized.documents[0].submitted_by == "unclear"
+    assert normalized.documents[1].submitted_by == "contractor"
+    assert normalized.documents[2].requirement_status == "conditional"
+    assert normalized.documents[2].submitted_by == "awardee"
+
+
+def test_unconditional_required_items_remain_required():
+    from src.postprocess import normalize_result
+    from src.schemas import Chunk, ExtractionResult, Source, SubmissionDoc
+    chunk = Chunk(chunk_id="c1", text="모든 입찰자는 사업자등록증 사본을 제출하여야 합니다.",
+                  source=Source(filename="notice.pdf", file_type="pdf", page=2))
+    result = ExtractionResult(documents=[SubmissionDoc(
+        document_name="사업자등록증 사본", requirement_status="required", submission_stage="bid_submission",
+        submitted_by="unclear", source_chunk_id="c1", evidence_quote=chunk.text
+    )])
+    normalized = normalize_result(result, [chunk])
+    assert normalized.documents[0].requirement_status == "required"
+    assert normalized.documents[0].submitted_by == "bidder"
+
+
+def test_candidate_recall_includes_alternative_quotes_and_mentions():
+    from src.evaluator import evaluate
+    from src.schemas import Chunk, ExtractionResult, Source
+    gold = {
+        "status": "reviewed",
+        "participation_requirements": [{
+            "id": "Q1", "label": "등록 정보", "quote": "대표자 정보가 정확해야 합니다",
+            "alt_quotes": ["사업자 등록 내용을 확인해야 합니다"],
+            "mentions": [{"quote": "주소와 상호가 등록 정보와 일치해야 합니다"}],
+        }],
+        "submission_documents": [], "contract_documents": [], "other_conditions": [],
+    }
+    candidates = [Chunk(chunk_id="c1", text="사업자 등록 내용을 확인해야 합니다",
+                        source=Source(filename="notice.pdf", file_type="pdf", page=2))]
+    metrics = evaluate(gold, ExtractionResult(), candidates)
+    assert metrics.candidate_recall == 1.0
