@@ -17,19 +17,9 @@ def _norm(text: str) -> str:
 
 
 def _context(item, by_id: dict[str, Chunk]) -> str:
-    chunk = by_id.get(item.source_chunk_id)
-    if chunk is None:
-        return item.evidence_quote
-    text = chunk.text
-    quote = _norm(item.evidence_quote)
-    normalized = _norm(text)
-    pos = normalized.find(quote) if quote else -1
-    if pos < 0:
-        return item.evidence_quote
-    offsets = [i for i, char in enumerate(text) if not char.isspace()]
-    raw_start = offsets[pos]
-    raw_end = offsets[min(len(offsets) - 1, pos + len(quote) - 1)] + 1
-    return text[max(0, raw_start - 120):min(len(text), raw_end + 120)]
+    # Only the item's own evidence may determine its status or submitter.
+    # Neighbouring clauses can describe unrelated conditions or parties.
+    return item.evidence_quote
 
 
 def normalize_result(result: ExtractionResult, chunks: list[Chunk]) -> ExtractionResult:
