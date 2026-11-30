@@ -241,6 +241,9 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
     if stats.skipped_chunks:
         issues.append(Issue(stage="parse", kind="time_budget_exceeded", subject="",
                             message=f"시간 상한으로 {stats.skipped_chunks}개 chunk 는 처리하지 못했습니다(일부 결과)"))
+    if stats.errors:  # 호출이 실패했는데 빈 결과를 조용히 돌려주지 않는다(내용은 비밀이 섞일 수 있어 개수만 알린다)
+        issues.append(Issue(stage="parse", kind="llm_failed", subject="",
+                            message=f"추출 모델 호출 {len(stats.errors)}번이 실패했습니다. 결과가 비었거나 일부일 수 있습니다."))
     tick("extract", t0)
     t0 = time.time()
     result = normalize_result(result, chunks)

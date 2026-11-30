@@ -29,6 +29,7 @@ const ISSUE = {
   ocr_unavailable: ['OCR 사용 불가', '이 배포에서는 OCR 을 쓸 수 없어 스캔·이미지 파일을 건너뛰었습니다. 전체 기능은 로컬 앱에서 쓸 수 있습니다.', 'warn'],
   ocr_truncated: ['OCR 일부만 처리', 'OCR 상한 때문에 일부 페이지만 읽었습니다. 결과가 일부일 수 있습니다.', 'warn'],
   llm_chunks_truncated: ['처리량 상한', '처리량 상한으로 일부 chunk 를 분석하지 못했습니다. 결과가 일부입니다.', 'warn'],
+  llm_failed: ['추출 호출 실패', '추출 모델 호출이 실패해 결과가 비었거나 일부입니다. 잠시 후 다시 시도하세요. 계속되면 서버의 모델 설정이나 크레딧을 확인해야 합니다.', 'err'],
   time_budget_exceeded: ['시간 상한', '시간 상한으로 일부 chunk 를 처리하지 못했습니다. 결과가 일부입니다.', 'warn'],
   unsupported_content: ['지원하지 않는 응답', '공고 주소가 HTML 이나 문서 파일이 아닌 내용을 돌려줬습니다. 공고 페이지 또는 PDF 주소를 넣어 보세요.', 'err'],
   server_error: ['사이트 응답 오류', '사이트가 오류를 돌려주었거나 응답이 너무 크거나 느려 중단했습니다. 잠시 후 다시 시도하세요.', 'err'],
@@ -36,7 +37,7 @@ const ISSUE = {
   chunks_truncated: ['처리량 상한', '처리량 상한으로 일부 chunk 를 분석하지 못했습니다. 결과가 일부입니다.', 'warn'],
   page_body_used: ['페이지 본문만 사용', '첨부 대신 페이지 본문만 분석했습니다. 첨부에만 있는 조건은 빠졌을 수 있습니다.', 'info'],
 };
-const PARTIAL = ['chunks_truncated', 'llm_chunks_truncated', 'time_budget_exceeded', 'ocr_truncated', 'ocr_unavailable'];
+const PARTIAL = ['chunks_truncated', 'llm_chunks_truncated', 'time_budget_exceeded', 'llm_failed', 'ocr_truncated', 'ocr_unavailable'];
 // 요청 자체의 오류 코드와 화면 쪽 오류(timeout, cancelled, network)
 const ERR = {
   disabled: ['라이브 분석이 꺼져 있습니다', '이 서버에서는 분석을 쓸 수 없습니다. 저장된 결과를 보거나 로컬 앱에서 실행하세요.'],
