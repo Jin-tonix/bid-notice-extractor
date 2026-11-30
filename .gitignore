@@ -11,3 +11,5 @@ data/results/private/
 data/raw_ex/
 
 .DS_Store
+.vercel
+.env*
