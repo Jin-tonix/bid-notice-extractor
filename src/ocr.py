@@ -322,12 +322,17 @@ def _post_vision(url: str, key: str, body: dict) -> dict:
     timeout = (10, int(os.environ.get("OCR_TIMEOUT", "30")))
     last = "알 수 없음"
     for attempt in range(3):
+        t_wait = time.time()
         try:
             with _VISION_SEM:
+                t_call = time.time()
                 r = requests.post(url, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
                                   json=body, timeout=timeout)
+            log.warning("ocr call attempt=%d status=%s wait=%.1fs call=%.1fs", attempt + 1, r.status_code,
+                     t_call - t_wait, time.time() - t_call)
         except requests.RequestException as e:
             last = type(e).__name__
+            log.warning("ocr call attempt=%d error=%s after=%.1fs", attempt + 1, last, time.time() - t_wait)
         else:
             if r.status_code == 200:
                 try:
