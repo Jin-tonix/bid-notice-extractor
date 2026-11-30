@@ -59,7 +59,9 @@ const S = { cfg: null, rec: null, live: null, errIssues: [], error: null, tab: '
 function freshProgress() { return Object.fromEntries(PIPE.map(([k]) => [k, { state: 'wait', seconds: null, parts: {} }])); }
 function detailText(name, parts) {
   const out = [];
-  if (name === 'parse') {
+  if (name === 'download') {
+    if (parts.files) out.push(`파일 ${parts.files.done}/${parts.files.total} 받음`);
+  } else if (name === 'parse') {
     if (parts.files) out.push(`파일 ${parts.files.done}/${parts.files.total} 읽음`);
     if (parts.ocr_calls) out.push(`OCR 호출 ${parts.ocr_calls.done}회`);
   } else if (parts.calls) {

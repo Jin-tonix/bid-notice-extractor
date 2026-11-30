@@ -234,7 +234,7 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
     tick("fetch", t0)
     begin("download")
     t0 = time.time()
-    results = download_all(page.attachments, data / "raw", strict=strict, deadline=net_deadline)
+    results = download_all(page.attachments, data / "raw", strict=strict, deadline=net_deadline, **ev)
     tick("download", t0)
     begin("parse")
     t0 = time.time()
