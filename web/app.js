@@ -9,7 +9,7 @@ const STATUS = { required: ['●', '필수'], conditional: ['◐', '조건부'],
 const VERIF = { verified: ['✓', '검증됨'], failed: ['✕', '검증 실패'], unchecked: ['–', '미확인'] };
 const STAGE = { bid_submission: '입찰 제출', awardee_only: '낙찰자만/요청 시', contract_execution: '계약 단계', unclear: '불명확' };
 // 서버가 실제로 끝낸 단계만 바뀐다(이름은 src/pipeline.py 의 단계 이름과 같다)
-const PIPE = [['fetch', '공고 수집'], ['download', '첨부 다운로드'], ['parse', '파일 읽기·OCR'], ['filter', '판단 모델 필터'], ['extract', 'LLM 추출'], ['validate', '근거 검증']];
+const PIPE = [['fetch', '공고 수집'], ['download', '첨부 다운로드'], ['parse', '파일 읽기·이미지 인식'], ['filter', '관련 부분 고르기'], ['extract', '항목 추출'], ['validate', '근거 검증']];
 const WAIT_MS = 170000; // 함수 제한(180초)보다 조금 짧게 기다린다
 const PDF_HINT = '공고 원문 PDF 주소를 직접 넣어 보세요.';
 const OFF_MSG = '라이브 분석이 꺼져 있습니다. 직접 분석하려면 로컬 앱에서 실행하세요.';
@@ -29,15 +29,15 @@ const ISSUE = {
   zip_failed: ['압축 해제 실패', '압축 파일을 열지 못했습니다. 안의 파일은 분석되지 않았습니다.', 'warn'],
   download_failed: ['다운로드 실패', '첨부파일을 내려받지 못했습니다. 이 파일은 분석되지 않았습니다.', 'warn'],
   invalid_content: ['내용 오류', '파일 내용이 올바르지 않아 건너뛰었습니다.', 'warn'],
-  ocr_unavailable: ['OCR 사용 불가', '이 배포에서는 OCR 을 쓸 수 없어 스캔·이미지 파일을 건너뛰었습니다. 전체 기능은 로컬 앱에서 쓸 수 있습니다.', 'warn'],
-  ocr_truncated: ['OCR 일부만 처리', 'OCR 상한 때문에 일부 페이지만 읽었습니다. 결과가 일부일 수 있습니다.', 'warn'],
-  llm_chunks_truncated: ['처리량 상한', '처리량 상한으로 일부 chunk 를 분석하지 못했습니다. 결과가 일부입니다.', 'warn'],
-  llm_failed: ['추출 호출 실패', '추출 모델 호출이 실패해 결과가 비었거나 일부입니다. 잠시 후 다시 시도하세요. 계속되면 서버의 모델 설정이나 크레딧을 확인해야 합니다.', 'err'],
-  time_budget_exceeded: ['시간 상한', '시간 상한으로 일부 chunk 를 처리하지 못했습니다. 결과가 일부입니다.', 'warn'],
+  ocr_unavailable: ['OCR 사용 불가', '이미지 인식 요청이 일시적으로 막혀(요청 한도) 일부 스캔·이미지 파일을 읽지 못했습니다. 잠시 후 다시 시도하세요.', 'warn'],
+  ocr_truncated: ['OCR 일부만 처리', '이미지 인식 상한 때문에 일부 페이지만 읽었습니다. 결과가 일부일 수 있습니다.', 'warn'],
+  llm_chunks_truncated: ['처리량 상한', '처리량 상한으로 공고 일부를 분석하지 못했습니다. 결과가 일부입니다.', 'warn'],
+  llm_failed: ['추출 호출 실패', '추출 호출이 실패해 결과가 비었거나 일부입니다. 잠시 후 다시 시도하세요.', 'err'],
+  time_budget_exceeded: ['시간 상한', '시간 상한으로 공고 일부를 처리하지 못했습니다. 결과가 일부입니다.', 'warn'],
   unsupported_content: ['지원하지 않는 응답', '공고 주소가 HTML 이나 문서 파일이 아닌 내용을 돌려줬습니다. 공고 페이지 또는 PDF 주소를 넣어 보세요.', 'err'],
   server_error: ['사이트 응답 오류', '사이트가 오류를 돌려주었거나 응답이 너무 크거나 느려 중단했습니다. 잠시 후 다시 시도하세요.', 'err'],
   invalid_url: ['URL 을 쓸 수 없습니다', '공개된 http(s) 주소만 사용할 수 있습니다.', 'err'],
-  chunks_truncated: ['처리량 상한', '처리량 상한으로 일부 chunk 를 분석하지 못했습니다. 결과가 일부입니다.', 'warn'],
+  chunks_truncated: ['처리량 상한', '처리량 상한으로 공고 일부를 분석하지 못했습니다. 결과가 일부입니다.', 'warn'],
   page_body_used: ['페이지 본문만 사용', '첨부 대신 페이지 본문만 분석했습니다. 첨부에만 있는 조건은 빠졌을 수 있습니다.', 'info'],
 };
 const PARTIAL = ['chunks_truncated', 'llm_chunks_truncated', 'time_budget_exceeded', 'llm_failed', 'ocr_truncated', 'ocr_unavailable'];
@@ -51,7 +51,7 @@ const ERR = {
   rate_limited: ['요청이 너무 많습니다', '잠시(약 10분) 뒤에 다시 시도하세요.'],
   bad_request: ['요청 형식이 올바르지 않습니다', 'URL 을 다시 입력하고 시도하세요.'],
   network: ['서버에 연결하지 못했습니다', '네트워크를 확인하고 다시 시도하세요. 계속 안 되면 로컬 앱에서 실행하세요.'],
-  timeout: ['90초 안에 응답이 없어 중단했습니다', `서버 쪽 작업은 계속될 수 있습니다. 첨부가 많은 공고라면 ${PDF_HINT}`],
+  timeout: ['3분 안에 응답이 없어 중단했습니다', `서버 쪽 작업은 계속될 수 있습니다. 첨부가 많은 공고라면 ${PDF_HINT}`],
   cancelled: ['분석을 취소했습니다', '서버 쪽 작업은 끝날 때까지 계속될 수 있습니다. 결과는 받지 않았습니다.'],
 };
 const S = { cfg: null, live: null, errIssues: [], error: null, tab: 'all', busy: false, ctrl: null, stop: null };
@@ -64,9 +64,9 @@ function detailText(name, parts) {
     if (parts.files) out.push(`파일 ${parts.files.done}/${parts.files.total} 받음`);
   } else if (name === 'parse') {
     if (parts.files) out.push(`파일 ${parts.files.done}/${parts.files.total} 읽음`);
-    if (parts.ocr_calls) out.push(`OCR 호출 ${parts.ocr_calls.done}회`);
+    if (parts.ocr_calls) out.push(`이미지 인식 ${parts.ocr_calls.done}회`);
   } else if (parts.calls) {
-    out.push(`${name === 'filter' ? '판단 모델' : '추출'} 호출 ${parts.calls.done}/${parts.calls.total} 끝남`);
+    out.push(`${name === 'filter' ? '고르기' : '추출'} ${parts.calls.done}/${parts.calls.total} 끝남`);
   }
   return out.join(' · ');
 }
