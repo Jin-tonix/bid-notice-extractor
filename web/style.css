@@ -212,3 +212,7 @@ thead th { background: var(--surface2); font-weight: 700; }
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .ind::after { width: 100%; opacity: .5; }
 }
+
+.ov { margin: 0 0 28px; }
+.ov-h { font-size: 1.15rem; margin: 20px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--line, #d6dde3); }
+.tabhint { color: var(--muted, #5b6770); font-size: .9rem; margin: 0 0 12px; }

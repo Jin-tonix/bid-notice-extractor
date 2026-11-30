@@ -1,9 +1,10 @@
-// BidLens 화면: 라이브 분석(POST /api/analyze)과 저장된 결과(data/result.json)를 같은 카드 UI로 보여준다.
+// BidLens 화면: 라이브 분석(POST /api/analyze) 결과를 카드 UI로 보여준다. 첫 탭은 참여자격·제출서류·기타 조건을 원문 인용과 위치까지 한 화면에 모은다.
 // 모든 서버·파일 값은 textContent 로만 넣는다 (innerHTML 사용 안 함).
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-const TABS = [['qual', '참여자격'], ['docs', '제출서류'], ['cond', '기타 조건'], ['contact', '문의처'], ['issues', '처리 문제'], ['rec', '저장된 결과']];
+const TABS = [['all', '한눈에 보기'], ['qual', '참여자격'], ['docs', '제출서류'], ['cond', '기타 조건'], ['contact', '문의처'], ['issues', '처리 문제']];
+const SECTIONS = [['qual', '참여자격'], ['docs', '제출서류'], ['cond', '기타 조건']];
 const STATUS = { required: ['●', '필수'], conditional: ['◐', '조건부'], recommended: ['○', '권장'], unclear: ['?', '불명확'] };
 const VERIF = { verified: ['✓', '검증됨'], failed: ['✕', '검증 실패'], unchecked: ['–', '미확인'] };
 const STAGE = { bid_submission: '입찰 제출', awardee_only: '낙찰자만/요청 시', contract_execution: '계약 단계', unclear: '불명확' };
@@ -11,7 +12,7 @@ const STAGE = { bid_submission: '입찰 제출', awardee_only: '낙찰자만/요
 const PIPE = [['fetch', '공고 수집'], ['download', '첨부 다운로드'], ['parse', '파일 읽기·OCR'], ['filter', '판단 모델 필터'], ['extract', 'LLM 추출'], ['validate', '근거 검증']];
 const WAIT_MS = 170000; // 함수 제한(180초)보다 조금 짧게 기다린다
 const PDF_HINT = '공고 원문 PDF 주소를 직접 넣어 보세요.';
-const OFF_MSG = '라이브 분석이 꺼져 있습니다. 아래 저장된 실제 결과를 보세요. 직접 분석하려면 로컬 앱에서 실행하세요.';
+const OFF_MSG = '라이브 분석이 꺼져 있습니다. 직접 분석하려면 로컬 앱에서 실행하세요.';
 
 // 처리 문제 종류: [제목, 설명과 할 일, 심각도(err 결과 없음 / warn 일부 결과 / info 참고)]
 const ISSUE = {
@@ -42,7 +43,7 @@ const ISSUE = {
 const PARTIAL = ['chunks_truncated', 'llm_chunks_truncated', 'time_budget_exceeded', 'llm_failed', 'ocr_truncated', 'ocr_unavailable'];
 // 요청 자체의 오류 코드와 화면 쪽 오류(timeout, cancelled, network)
 const ERR = {
-  disabled: ['라이브 분석이 꺼져 있습니다', '이 서버에서는 분석을 쓸 수 없습니다. 저장된 결과를 보거나 로컬 앱에서 실행하세요.'],
+  disabled: ['라이브 분석이 꺼져 있습니다', '이 서버에서는 분석을 쓸 수 없습니다. 로컬 앱에서 실행하세요.'],
   access_code_required: ['접근 코드가 필요합니다', '코드를 입력했다면 올바른지 확인하세요. 코드를 받은 곳에 문의할 수 있습니다.'],
   invalid_url: ['URL 을 쓸 수 없습니다', 'http:// 또는 https:// 로 시작하는 공개 공고 주소만 지원합니다. 주소를 다시 확인하세요.'],
   collection_failed: ['공고 원문을 가져오지 못했습니다', `원인은 처리 문제 탭에 있습니다. ${PDF_HINT}`],
@@ -53,7 +54,7 @@ const ERR = {
   timeout: ['90초 안에 응답이 없어 중단했습니다', `서버 쪽 작업은 계속될 수 있습니다. 첨부가 많은 공고라면 ${PDF_HINT}`],
   cancelled: ['분석을 취소했습니다', '서버 쪽 작업은 끝날 때까지 계속될 수 있습니다. 결과는 받지 않았습니다.'],
 };
-const S = { cfg: null, rec: null, live: null, errIssues: [], error: null, tab: 'rec', busy: false, ctrl: null, stop: null };
+const S = { cfg: null, live: null, errIssues: [], error: null, tab: 'all', busy: false, ctrl: null, stop: null };
 
 // 분석 진행: 서버가 보낸 사건만 반영한다. 모르는 값은 채우지 않는다.
 function freshProgress() { return Object.fromEntries(PIPE.map(([k]) => [k, { state: 'wait', seconds: null, parts: {} }])); }
@@ -223,59 +224,13 @@ function issueGroups(issues) {
   return out;
 }
 
-const pct = (v) => (typeof v === 'number' ? `${(v * 100).toFixed(1)}%` : '-');
-const fix = (v, d) => (typeof v === 'number' ? v.toFixed(d) : '-');
-
-function recorded(r) {
-  const out = document.createDocumentFragment();
-  const run = r.run || {};
-  if (run.gold_status === 'draft') {
-    out.append(el('p', '정답셋이 아직 사람의 검토 전(draft)이라 아래 정확도 숫자는 잠정치입니다.', 'callout'));
-  }
-  const dl = el('dl', null, 'run');
-  [['변형', run.variant_label], ['LLM', run.llm_model], ['필터', run.filter_model], ['공고 수', run.n_notices], ['정답 수', run.n_gold], ['생성일', run.generated_at]].forEach(([k, v]) => {
-    const d = el('div'); d.append(el('dt', k), el('dd', val(v))); dl.append(d);
-  });
-  out.append(dl);
-  const n = r.notice || {};
-  if (n.title) out.append(el('h3', `${n.title} (${val(n.agency)}, ${val(n.notice_no)})`, 'sec'));
-  [['참여자격', 'qual'], ['제출서류', 'docs'], ['문의처', 'contact']].forEach(([title, key]) => {
-    out.append(el('h3', title, 'sec'));
-    out.append(cards(NORM[key](r), `${title}이 저장돼 있지 않습니다`, '저장된 결과에 이 항목이 없습니다.', 'h4'));
-  });
-  const ex = list(r.experiments);
-  if (ex.length) {
-    out.append(el('h3', '실험 비교', 'sec'));
-    const wrap = el('div', null, 'tw'); wrap.tabIndex = 0; wrap.setAttribute('role', 'region'); wrap.setAttribute('aria-label', '실험 비교 표');
-    const t = el('table');
-    t.append(el('caption', `공고 ${val(run.n_notices)}건, 정답 ${val(run.n_gold)}개 기준${run.gold_status === 'draft' ? ' (잠정치)' : ''}`));
-    const hr = el('tr');
-    ['변형', '임계값', 'chunk', '정밀도', '재현율', 'F1', '후보 재현율', '시간(초)', '비용($)'].forEach((h) => { const c = el('th', h); c.scope = 'col'; hr.append(c); });
-    const th = el('thead'); th.append(hr); t.append(th);
-    const tb = el('tbody');
-    ex.forEach((e) => {
-      const tr = el('tr');
-      [val(e.label || e.variant), fix(e.threshold, 2), `${val(e.chunks_in)}/${val(e.chunks_total)}`, pct(e.precision), pct(e.recall), fix(e.f1, 3), pct(e.candidate_recall), fix(e.seconds_total, 1), fix(e.cost_usd, 4)]
-        .forEach((v) => tr.append(el('td', v)));
-      tb.append(tr);
-    });
-    t.append(tb); wrap.append(t); out.append(wrap);
-  }
-  if (r.notes.length) {
-    out.append(el('h3', '방법과 한계', 'sec'));
-    const ul = el('ul', null, 'notes');
-    r.notes.forEach((x) => ul.append(el('li', x)));
-    out.append(ul);
-  }
-  return out;
-}
-
 // 화면 그리기
 function issues() { return S.live ? list(S.live.issues) : S.errIssues; }
 
 function renderTabs() {
+  const total = S.live ? SECTIONS.reduce((n, [k]) => n + NORM[k](S.live).length, 0) : null;
   const counts = {
-    qual: S.live && list(S.live.qualifications).length, docs: S.live && list(S.live.documents).length,
+    all: total, qual: S.live && list(S.live.qualifications).length, docs: S.live && list(S.live.documents).length,
     cond: S.live && list(S.live.other_conditions).length, contact: S.live && list(S.live.contacts).length, issues: S.live || S.errIssues.length ? issues().length : null,
   };
   [...$('tabs').children].forEach((b) => {
@@ -290,21 +245,37 @@ function renderTabs() {
   });
 }
 
+// 첫 탭: 세 종류 항목을 원문 인용과 위치까지 한 화면에 모은다.
+function overview(d) {
+  const out = document.createDocumentFragment();
+  SECTIONS.forEach(([k, name]) => {
+    const items = NORM[k](d);
+    const shown = filterItems(items);
+    const sec = el('section', null, 'ov');
+    sec.append(el('h2', `${name} ${items.length}건`, 'ov-h'));
+    if (!items.length) sec.append(empty(`${name}이 추출되지 않았습니다`, '공고에 해당 내용이 없거나 추출하지 못했습니다.'));
+    else if (!shown.length) sec.append(empty('조건에 맞는 항목이 없습니다', '검색어나 상태 필터를 바꿔 보세요.'));
+    shown.forEach((it) => sec.append(card(it, 'h3')));
+    out.append(sec);
+  });
+  return out;
+}
+
 function renderPanel() {
   const p = $('panel');
   p.replaceChildren();
   p.setAttribute('aria-labelledby', `tab-${S.tab}`);
-  $('st').hidden = !['qual', 'docs', 'rec'].includes(S.tab);
-  const cur = S.tab === 'rec' || !S.live ? S.rec : S.live;
-  $('dl-json').disabled = $('dl-csv').disabled = !cur;
-  if (S.tab === 'rec') {
-    p.append(S.rec ? recorded(S.rec) : empty('저장된 결과를 불러오지 못했습니다', 'data/result.json 을 찾을 수 없습니다.'));
-  } else if (S.tab === 'issues') {
+  $('st').hidden = !['all', 'qual', 'docs'].includes(S.tab);
+  $('dl-json').disabled = $('dl-csv').disabled = !S.live;
+  if (S.tab === 'issues') {
     p.append(issues().length ? issueGroups(issues()) : empty('처리 문제가 없습니다', S.live ? '건너뛰거나 실패한 파일이 보고되지 않았습니다.' : '분석을 실행하면 건너뛴 파일과 실패 원인이 여기에 나옵니다.'));
   } else if (!S.live) {
-    p.append(empty('아직 분석한 결과가 없습니다', '공고 URL 을 넣고 분석 시작을 누르세요. 저장된 실제 결과는 저장된 결과 탭에서 볼 수 있습니다.'));
+    p.append(empty('아직 분석한 결과가 없습니다', '공고 URL 을 넣고 분석 시작을 누르세요.'));
+  } else if (S.tab === 'all') {
+    p.append(overview(S.live));
   } else {
     const name = TABS.find((t) => t[0] === S.tab)[1];
+    if (S.tab !== 'contact') p.append(el('p', '근거를 원문에서 직접 찾아 확인하는 용도의 탭입니다. 모든 인용은 원문과 대조해 검증합니다.', 'tabhint'));
     const hint = issues().length ? '처리 문제 탭에서 건너뛴 파일이 있는지 확인하세요.' : '공고에 해당 내용이 없거나 추출하지 못했습니다.';
     p.append(cards(NORM[S.tab](S.live), `${name}이 추출되지 않았습니다`, hint, 'h3'));
   }
@@ -318,16 +289,12 @@ function renderReport() {
   const card = $('notice'), dl = el('dl');
   card.replaceChildren(el('h2', val(n.title)));
   card.firstChild.tabIndex = -1;
-  const m = d.models || {};
-  [['기관', n.agency], ['공고번호', n.notice_no], ['게시', n.posted], ['마감', n.deadline], ['첨부', typeof n.attachments === 'number' ? `${n.attachments}개` : undefined],
-    ['분석 방식', d.adapter], ['LLM', m.llm], ['필터', m.filter]].forEach(([k, v]) => { const r = el('div'); r.append(el('dt', k), el('dd', val(v))); dl.append(r); });
+  [['기관', n.agency], ['공고번호', n.notice_no], ['게시', n.posted], ['마감', n.deadline], ['첨부', typeof n.attachments === 'number' ? `${n.attachments}개` : undefined]].forEach(([k, v]) => { const r = el('div'); r.append(el('dt', k), el('dd', val(v))); dl.append(r); });
   card.append(dl);
   const all = [...NORM.qual(d), ...NORM.docs(d), ...NORM.cond(d)];
   const ok = all.filter((x) => x.verification === 'verified').length;
-  const c = d.counts || {};
   const chips = [[NORM.qual(d).length, '참여자격'], [NORM.docs(d).length, '제출서류'], [NORM.cond(d).length, '기타 조건'],
-    [all.length ? `${ok}/${all.length}` : '-', '검증됨'], [typeof d.seconds === 'number' ? d.seconds.toFixed(1) : '-', '초'],
-    [`${val(c.chunks_to_llm)}/${val(c.chunks_total)}`, 'chunk를 LLM에 전달']];
+    [all.length ? `${ok}/${all.length}` : '-', '검증됨'], [typeof d.seconds === 'number' ? d.seconds.toFixed(1) : '-', '초']];
   const sum = $('sum');
   sum.replaceChildren();
   chips.forEach(([b, t]) => { const li = el('li'); li.append(el('b', b), document.createTextNode(t)); sum.append(li); });
@@ -389,7 +356,7 @@ function buildTabs() {
 
 // 내려받기: 현재 보는 결과를 JSON 또는 CSV(엑셀용 BOM 포함)로 저장한다.
 function download(kind) {
-  const d = S.tab === 'rec' || !S.live ? S.rec : S.live;
+  const d = S.live;
   if (!d) return;
   const safe = (v) => { const s = miss(v) ? '' : String(v); return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s; }; // 엑셀 수식 실행 방지
   let body, type;
@@ -403,7 +370,7 @@ function download(kind) {
     type = 'text/csv;charset=utf-8';
   }
   const a = el('a'); a.href = URL.createObjectURL(new Blob([body], { type }));
-  a.download = `bidlens-${d === S.live ? 'live' : 'recorded'}-${new Date().toISOString().slice(0, 10)}.${kind}`;
+  a.download = `bidlens-${new Date().toISOString().slice(0, 10)}.${kind}`;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -520,9 +487,8 @@ async function init() {
   }));
   lockForm(true); // 서버 상태를 알기 전에는 입력을 막아 둔다.
   render();
-  const [cfg, rec] = await Promise.all([getJson('/api/analyze', 6000), getJson('data/result.json', 8000)]);
+  const cfg = await getJson('/api/analyze', 6000);
   S.cfg = cfg && cfg.ok ? cfg : null;
-  S.rec = rec && typeof rec === 'object' ? { ...rec, notes: Array.isArray(rec.notes) ? rec.notes : [] } : null;
   applyCfg(); render();
 }
 init();
