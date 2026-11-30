@@ -38,7 +38,7 @@ def main() -> None:
                      "seconds_total": round(pre + l["seconds"], 1), "cost_usd": round(cost, 6)})
 
     def loc(cid: str) -> str:
-        return f"공고문 PDF p.{chunks[cid]['page']}"
+        return f"{chunks[cid]['filename']} p.{chunks[cid]['page']}"
 
     res = priv["result"]
     quals = [{"item": q["item"], "status": q["requirement_status"], "verification": q["verification_status"],
