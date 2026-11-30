@@ -36,6 +36,7 @@
 ## 구조
 
     URL -> 수집(Adapter) -> 첨부 다운로드 -> ZIP 안전 해제 -> 파싱 -> 출처가 붙은 chunk
+        -> 판단 모델 필터 -> LLM 구조화 추출 -> 조건·제출 주체 후처리 -> 원문 근거 검증
         -> 판단 모델로 관련 chunk 필터 -> LLM 구조화 추출 -> Python 근거 검증 -> 결과
 
 **규칙(Python)**: 수집, 파일 형식 검증, ZIP 제한(깊이·개수·크기·경로 탈출), 파싱·chunk, 원문 조건 단서에 따른 필수/조건부 보정, 제출 단계·주체 정합성 보정, 인용문 정규화·근거 검증, 평가 지표. **모델**: 어떤 문장이 자격·서류·기타 조건인지, 제출 시점의 1차 분류, 원문 인용 구절 선택.
@@ -140,7 +141,7 @@
     ANALYZE_ENABLED=1 .venv/bin/python -m scripts.dev_server 8000   # web/ + /api/analyze 를 로컬에서
 
 - 의존성은 역할별로 나눴습니다: `requirements.txt`(핵심, Vercel 함수와 공용), `requirements-ocr.txt`(PaddleOCR 고정 버전), `requirements-app.txt`(Streamlit), `requirements-local.txt`(전부), `requirements-optional.txt`(Playwright).
-- **Vercel 배포**: `web/`(정적)과 `api/analyze.py`(Python 함수, 최대 60초)가 함께 배포됩니다. 라이브 분석은 **기본값이 꺼짐**이라 Vercel 프로젝트 환경변수에 `ANALYZE_ENABLED=1`, `AI_GATEWAY_API_KEY`, `LLM_BACKEND=gateway`, `LLM_MODEL`, `DECISION_MODEL`을 넣어야 켜집니다(공개 주소가 크레딧을 쓰므로 접근 코드 `DEMO_CODE`가 없으면 기본적으로 닫혀 있고, 코드 없이 열려면 `ANALYZE_PUBLIC=1`을 따로 켜야 합니다). 서버리스에서는 OCR을 쓸 수 없어 스캔·이미지 파일은 파일명과 함께 "건너뜀"으로 표시하고, 처리량(chunk 25개)·시간(30초) 상한을 넘으면 일부 결과임을 알립니다. 내부망·로컬 주소와 리디렉션 경유 접근은 한 단계마다 검사해 차단하고, 응답 크기·첨부 개수·전체 시간·IP별 요청 횟수를 제한하며 요청마다 임시 폴더를 쓰고 지웁니다.
+- **Vercel 배포**: `web/`(정적)과 `api/analyze.py`(Python 함수, 최대 120초)가 함께 배포됩니다. 라이브 분석은 **기본값이 꺼짐**이라 Vercel 프로젝트 환경변수에 `ANALYZE_ENABLED=1`, `AI_GATEWAY_API_KEY`, `LLM_BACKEND=gateway`, `LLM_MODEL`, `DECISION_MODEL`을 넣어야 켜집니다(공개 주소가 크레딧을 쓰므로 접근 코드 `DEMO_CODE`가 없으면 기본적으로 닫혀 있고, 코드 없이 열려면 `ANALYZE_PUBLIC=1`을 따로 켜야 합니다). 서버리스에서는 OCR을 쓸 수 없어 스캔·이미지 파일은 파일명과 함께 "건너뜀"으로 표시하고, 처리량(chunk 25개)·시간(30초) 상한을 넘으면 일부 결과임을 알립니다. 내부망·로컬 주소와 리디렉션 경유 접근은 한 단계마다 검사해 차단하고, 응답 크기·첨부 개수·전체 시간·IP별 요청 횟수를 제한하며 요청마다 임시 폴더를 쓰고 지웁니다.
 - **무료 구간 호출 제한**: 사용한 모델들은 분당 5회로 제한되어 있어(429 응답, `Retry-After` 준수) 큰 공고는 시간이 걸립니다. 라이브 분석은 chunk를 묶어 호출 수를 줄입니다.
 
 ## 검증
