@@ -4,7 +4,7 @@
   "reviewed_by": null,
   "source_pdf_url": "https://www.g2b.go.kr/pn/pnp/pnpe/UntyAtchFile/downloadFile.do?bidPbancNo=R26BK01834757&bidPbancOrd=000&fileSeq=2&fileType=&prcmBsneSeCd=01",
   "source_pdf_sha256": "e6f5bc4b64c6d547a6703e67e51c831c1bb690c48d6ebebaa49a81052adb5ccc",
-  "note": "AI-drafted from the official notice PDF, revised on 2026-11-29 after an independent review against the official g2b PDF (byte-identical to the analyzed file). NOT human-reviewed: keep status=draft and reviewed_by=null until a person confirms. 2026-11-30: added O11-O15 (missing conditions), split Q1/Q2 quotes, structured reference documents from the XLSX/ZIP; still draft. 2026-11-30: 문의처(contacts) 3건 추가. 공고문 본문에 적힌 것만 넣고 XLSX 담당자 열·사양서 신청인 정보는 제외. 2026-11-30: 외부 검토 반영, O6 stage=bid_submission(견적서 제출 시 선정 제외), O9·O12 stage=unclear(단계 한정 없는 일반 조건). 2026-11-30: Q9 label을 원문 범위로 좁힘(3쪽 일치 확인, 4쪽 상호·대표자 변경등록). 물품내역서 F열을 행별 추정금액으로 표기하고 필드명을 line_estimate_cell로 변경. 제품사양서 10행을 원본과 다시 대조해 PC·40U990AW 상세와 member 연결을 추가, 수량 불일치 1건을 메모로 남김.",
+  "note": "AI-drafted from the official notice PDF, revised on 2026-11-29 after an independent review against the official g2b PDF (byte-identical to the analyzed file). NOT human-reviewed: keep status=draft and reviewed_by=null until a person confirms. 2026-11-30: added O11-O15 (missing conditions), split Q1/Q2 quotes, structured reference documents from the XLSX/ZIP; still draft. 2026-11-30: 문의처(contacts) 3건 추가. 공고문 본문에 적힌 것만 넣고 XLSX 담당자 열·사양서 신청인 정보는 제외. 2026-11-30: 외부 검토 반영, O6 stage=bid_submission(견적서 제출 시 선정 제외), O9·O12 stage=unclear(단계 한정 없는 일반 조건). 2026-11-30: Q9 label을 원문 범위로 좁힘(3쪽 일치 확인, 4쪽 상호·대표자 변경등록). 물품내역서 F열을 행별 추정금액으로 표기하고 필드명을 line_estimate_cell로 변경. 제품사양서 10행을 원본과 다시 대조해 PC·40U990AW 상세와 member 연결을 추가, 수량 불일치 1건을 메모로 남김. 2026-11-30: 정답셋 2차 검토 반영 - D7 메모에서 '모델과 다르고' 조건 삭제(원문에 없음), Q10 라벨 축소, 문의처 K1~K3 근거를 전체 문장으로 보완하고 K1의 '(계약 문의)' 삭제, K3의 두 언급을 구조화, Q4와 첨부 품목 구성 불일치를 cross_document_conflicts(X1)로 기록, O9 라벨에 객관적 입증 의무 포함, O8·O9 원문 표기(약적이, 개관적으로)는 정정하지 않고 오기 가능성만 메모, 누락 조건 O16·O17 추가. 2026-11-30: ZIP 원본 독립 검증 반영 - LG 그램 +view 수량은 HWP 본문 표 기준 1(2·3번은 빈 행의 번호)로 기록하고 파일명 3EA·물품내역서와의 차이를 X2로 기록, XLSX D13=28은 EA·SET 단순 합이라 장비 28대가 아님을 명시, 27U631ATWIN 2대 1SET은 3 set=모니터 6대로 구분.",
   "participation_requirements": [
     {
       "id": "Q1",
@@ -46,7 +46,8 @@
       "quote": "다. 전자입찰서 제출 마감일 전일까지 노트북컴퓨터(4321150301), 액정모니터 (4321190201), 태블릿(4321150901)으로 모두 등록한 입찰참가 업체이어야 합니다.",
       "page": 2,
       "chunk_id": "doc_01_page_02_001",
-      "file": "(10월) 견적요청 공고문(노트북, 모니터, 태블릿)_(최종).pdf"
+      "file": "(10월) 견적요청 공고문(노트북, 모니터, 태블릿)_(최종).pdf",
+      "review_note": "문서 간 불일치 X1 참고(공고문 요건은 그대로 유지)."
     },
     {
       "id": "Q5",
@@ -109,7 +110,7 @@
     },
     {
       "id": "Q10",
-      "label": "입찰대리인을 사용하는 경우 나라장터 등록정보를 정확하게 변경등록한 후 참여",
+      "label": "입찰대리인 등을 변경등록하지 않고 참여하면 무효입찰",
       "requirement_status": "conditional",
       "quote": "나. 입찰참가자격등록증상의 상호 및 대표자(수인대표인 경우 대표자 전원의 성명을 모두 등재, 각자 대표도 해당)가 법인등기부등본상의 상호, 대표자와 다른 경우에는 입찰참 가자격등록증을 변경등록하고 입찰에 참여하여야 하며, 입찰대리인 등을 변경등록하 지 않고 참여한 입찰은 무효입찰임을 알려드리오니 주의하시기 바랍니다.",
       "page": 4,
@@ -215,7 +216,7 @@
       "chunk_id": "doc_01_page_03_001",
       "file": "(10월) 견적요청 공고문(노트북, 모니터, 태블릿)_(최종).pdf",
       "stage": "bid_submission",
-      "note": "제안 물품이 참고용 모델과 다르고 동등 이상일 때"
+      "note": "공급하려는 물품의 규격·품질 등이 참고용 모델보다 동등 이상인 경우 객관적으로 입증할 수 있는 자료(가격·성능 등 증빙서류)를 반드시 제출해야 함. 모델이 달라야 한다는 조건은 원문에 없음."
     },
     {
       "id": "D8",
@@ -377,16 +378,18 @@
       "page": 3,
       "chunk_id": "doc_01_page_03_002",
       "file": "(10월) 견적요청 공고문(노트북, 모니터, 태블릿)_(최종).pdf",
-      "stage": "contract_execution"
+      "stage": "contract_execution",
+      "review_note": "인용문의 '약적이'는 PDF에 보이는 표기 그대로이며 오기일 가능성이 있음. 정정하지 않고 보존함."
     },
     {
       "id": "O9",
-      "label": "허위서류·허위사실 발견 시 제재(참가제한, 업체선정 취소, 계약해지 등)",
+      "label": "모든 기재사항을 객관적으로 입증할 수 있어야 하고, 허위서류·허위사실 발견 시 제재(참가제한, 업체선정 취소, 계약해지 등)",
       "quote": "라. 서류에 허위가 있어서는 안 되고, 모든 기재사항을 개관적으로 입증할 수 있어야 하며, 허위사실이 발견되면 참가제한, 업체선정 취소, 계약해지 등 제재조치를 할 수 있습니다.",
       "page": 5,
       "chunk_id": "doc_01_page_05_001",
       "file": "(10월) 견적요청 공고문(노트북, 모니터, 태블릿)_(최종).pdf",
-      "stage": "unclear"
+      "stage": "unclear",
+      "review_note": "인용문의 '개관적으로'는 PDF에 보이는 표기 그대로이며 '객관적으로'의 오기일 가능성이 있음. 정정하지 않고 보존함."
     },
     {
       "id": "O10",
@@ -440,6 +443,24 @@
       "id": "O15",
       "label": "이메일·팩스로 받은 견적서는 유효하지 않음",
       "quote": "이메일 혹은 팩스로 받은 견적서는 유효하지 않습니다.",
+      "page": 1,
+      "chunk_id": "doc_01_page_01_001",
+      "file": "(10월) 견적요청 공고문(노트북, 모니터, 태블릿)_(최종).pdf",
+      "stage": "bid_submission"
+    },
+    {
+      "id": "O16",
+      "label": "수의시담에서 합의가 안 되면 계약상대자로 선정하지 않을 수 있고, 1차 합의 시 차순위 수의시담은 하지 않음",
+      "quote": "※ 수의시담 시 합의가 이루어지지 않을 경우 계약상대자로 선정하지 않을 수도 있으며, 1차 수의시담시 합의 된 경우 차순위 수의시담은 진행하지 않음",
+      "page": 1,
+      "chunk_id": "doc_01_page_01_001",
+      "file": "(10월) 견적요청 공고문(노트북, 모니터, 태블릿)_(최종).pdf",
+      "stage": "bid_submission"
+    },
+    {
+      "id": "O17",
+      "label": "동일 금액이면 먼저 제출한 업체 우선",
+      "quote": "※ 동일금액시 선제출 우선",
       "page": 1,
       "chunk_id": "doc_01_page_01_001",
       "file": "(10월) 견적요청 공고문(노트북, 모니터, 태블릿)_(최종).pdf",
@@ -569,12 +590,13 @@
         "quantity": 28,
         "price_cell": "F13",
         "price_formula": "=SUM(F4:F12)",
-        "price_krw": 27103898
+        "price_krw": 27103898,
+        "quantity_note": "D13의 28은 단위가 EA인 행과 SET인 행(12행)의 수량을 그대로 더한 값이며 실제 장비 대수가 아님."
       },
       "price_cap_note_cell": "A16",
       "price_cap_note": "★ 각 물품별 계약금액은 추정가격(예산)을 초과할 수 없습니다. (VAT포함)",
       "excluded": "담당자 이름·전화번호 열(G,H)은 개인정보라 정답셋에 넣지 않음",
-      "review_note": "F열 머리글은 '추정가격(원)'. 품목 행별 추정금액으로 해석했으나 원본에서 단가인지 행별 금액인지 정의를 명확히 확인하지 못함. 해석의 근거는 F13=SUM(F4:F12)=27,103,898이 직접 합산과 같다는 점과, A16에 '각 물품별 계약금액은 추정가격(예산)을 초과할 수 없습니다'라고 적혀 있다는 점뿐임. D13은 =SUM(D4:D12)로 28. 구성은 노트북 6, 모니터 22이고 PC 행은 없음. 단위는 12행만 SET, 나머지 EA.",
+      "review_note": "F열 머리글은 '추정가격(원)'. 품목 행별 추정금액으로 해석했으나 원본에서 단가인지 행별 금액인지 정의를 명확히 확인하지 못함. 해석의 근거는 F13=SUM(F4:F12)=27,103,898이 직접 합산과 같다는 점과, A16에 '각 물품별 계약금액은 추정가격(예산)을 초과할 수 없습니다'라고 적혀 있다는 점뿐임. D13은 =SUM(D4:D12)=28이지만 EA 단위 행과 SET 단위 행(12행)의 숫자를 단순 합산한 값이라 실제 장비 수량 28대를 뜻하지 않음. PC 행은 없음. 단위는 12행만 SET, 나머지 EA.",
       "verified_against_file": "2026-11-30 로컬 원본 파일을 openpyxl로 직접 읽어 확인(시트 '담당', 머리글 3행, C·D·E·F열, 4~12행, 13행 합계)"
     },
     {
@@ -607,7 +629,9 @@
           "member_no": 2,
           "member_file": "(제품사양서) LG모니터 3EA_(신청인).hwp",
           "member_sha256": "799bc7a4d021669285ca9f33e4a2052710db8262cb29c4ccfa0474fce8191aae",
-          "spec_sheet_qty_note": "사양서 표의 수량은 1이지만 파일명은 '3EA'이고 물품내역서 LG모니터 행 수량과 합이 맞으려면 3이어야 함. 사람 확인 필요."
+          "spec_sheet_qty_note": "HWP 본문 표에서 확인된 수량은 1대임. 파일명은 '3EA'이고 물품내역서에는 수량 3인 LG모니터 행(8행)이 있어 이 항목에 해당하는 것으로 보이나 대응은 확인하지 못함. 어느 쪽이 최종 주문 수량인지 정하지 않음. 사람 확인 필요(cross_document_conflicts X2).",
+          "quantity_source": "HWP 본문 표 1번 행(품목 모니터, 단위 '대', 수량 1). 2·3번 행은 빈 행이며 그 번호는 수량이 아님",
+          "unit": "대"
         },
         {
           "item": "모니터",
@@ -617,7 +641,8 @@
           "unit": "set",
           "member_no": 3,
           "member_file": "(제품사양서) LG모니터 3SET _(신청인).hwp",
-          "member_sha256": "88c4cdc666e7fe692a800a379c1e3993b7bbc50d417e4a907546a9be3a86673a"
+          "member_sha256": "88c4cdc666e7fe692a800a379c1e3993b7bbc50d417e4a907546a9be3a86673a",
+          "quantity_note": "품명이 '2대 1SET'이고 수량이 3 set이므로 모니터로는 6대에 해당함(단위 set과 대를 구분해야 함). 물품내역서에도 수량 3, 단위 SET인 LG모니터 행(12행)이 있음."
         },
         {
           "item": "PC",
@@ -687,7 +712,7 @@
         }
       ],
       "excluded": "신청인 이름·연락처는 개인정보라 정답셋에 넣지 않음",
-      "review_note": "파일 9개에서 10개 행(노트북 5, 모니터 4, PC 1)이 확인됨. PC와 40U990AW 모니터는 같은 PDF(member 4) 안에 있음. 사양 상세는 원문에서 옮긴 요약이며, 노트북 6대(수량 합)와 모니터 수량은 물품내역서와 비교해야 함: 사양서 수량 합은 노트북 6, 모니터 20(+PC 1)인데 물품내역서는 모니터 22. 차이 2는 LG 그램 +view의 수량(사양서 1, 파일명·물품내역서 기준 3)과 일치하며, 어느 쪽이 맞는지는 사람이 확인해야 함.",
+      "review_note": "파일 9개에서 10개 행(노트북 5, 모니터 4, PC 1)이 확인됨. PC와 40U990AW 모니터는 같은 PDF(member 4) 안에 있음. 사양 상세는 원문에서 옮긴 요약임. 사양서의 수량 단위가 ea, 대, set, 식으로 섞여 있어 합산하지 않음(27U631ATWIN은 2대 1SET이므로 3 set은 모니터 6대). LG 그램 +view의 수량 불일치는 cross_document_conflicts X2에 기록함.",
       "member_naming": "member_no는 ZIP 안 파일을 이름순으로 센 1~9번. 파일명에 신청인 이름이 들어 있어 member_file에는 '(신청인)'으로 가리고 member_sha256으로 원본을 추적함.",
       "specs_verified_against_file": "2026-11-30 ZIP을 풀어 HWP 8개와 PDF 1개의 본문을 읽고 10개 행의 모델명·수량·상세를 다시 대조함"
     }
@@ -695,46 +720,87 @@
   "contacts": [
     {
       "id": "K1",
-      "label": "공고 담당 부서·담당자 (계약 문의)",
-      "organization": "구매자산실",
+      "label": "공고문 1쪽 머리글의 문의처(담당 부서·담당자)",
+      "organization": "한국해양과학기술원",
       "name": "성정은",
       "phone": "051-664-3016",
       "email": "jeongeun@kiost.ac.kr",
-      "purpose": "공고 담당",
-      "quote": "TEL)051-664-3016, jeongeun@kiost.ac.kr",
+      "purpose": "not_found",
+      "quote": "한국해양과학기술원 구매자산실 성정은 / TEL)051-664-3016, jeongeun@kiost.ac.kr",
       "page": 1,
       "chunk_id": "doc_01_page_01_001",
       "file": "(10월) 견적요청 공고문(노트북, 모니터, 태블릿)_(최종).pdf",
-      "note": "공고문 1쪽 머리글에 적힌 문의처. 사용자 결정으로 포함(공고에 공개된 문의처만)."
+      "note": "공고문 1쪽 머리글에 기관·부서·담당자·전화·이메일이 함께 적혀 있음. 원문에 문의 목적은 명시되어 있지 않아 목적을 확정하지 않음. 공고에 공개된 문의처만 포함하기로 한 결정.",
+      "department": "구매자산실"
     },
     {
       "id": "K2",
       "label": "감사부 (부당 요구 신고)",
-      "organization": "감사부",
+      "organization": "한국해양과학기술원 감사부",
       "name": "not_found",
       "phone": "051-664-3014",
       "email": "not_found",
-      "purpose": "부당한 요구 신고",
-      "quote": "감사부(051-664-3014)에 신고하여",
+      "purpose": "입찰·계약 관련 부당한 요구(금품, 향응 등) 신고",
+      "quote": "입찰 및 계약과 관련하여 한국해양과학기술원 직원이 금품, 향응 등 부당한 요구를 할 경 우 한국해양과학기술원내 감사부(051-664-3014)에 신고하여 주시기 바랍니다.",
       "page": 5,
       "chunk_id": "doc_01_page_05_001",
       "file": "(10월) 견적요청 공고문(노트북, 모니터, 태블릿)_(최종).pdf"
     },
     {
       "id": "K3",
-      "label": "조달청 전자조달 콜센터 (전자입찰 문의)",
-      "organization": "조달청 전자조달 콜센터",
+      "label": "조달청 콜센터 1588-0800 (원문에 두 가지 명칭·용도로 두 번 언급)",
+      "organization": "조달청 전자입찰 콜센터 / 조달청 전자조달 콜센터",
       "name": "not_found",
       "phone": "1588-0800",
       "email": "not_found",
-      "purpose": "전자입찰 시스템 문의",
-      "quote": "조달청 전자조달 콜센터(1588-0800)로 문의",
+      "purpose": "전자입찰 등록·투찰 곤란 시 문의 / 전자입찰시스템 안내",
+      "quote": "전자입찰참가 희망업체의 전산장비 준비부족 등의 사유로 전자입찰등록 및 투찰이 곤란한 경우에는 투찰시간 마감 24시간 이전에 조달청 전자입찰 콜센터 (전화: 지역번호 없 이 1588-0800)로 문의하시기 바라며,",
       "page": 5,
       "chunk_id": "doc_01_page_05_001",
       "file": "(10월) 견적요청 공고문(노트북, 모니터, 태블릿)_(최종).pdf",
       "alt_quotes": [
-        "전화: 지역번호 없 이 1588-0800)로 문의"
-      ]
+        "카. 전자입찰시스템 안내: 조달청 전자조달 콜센터(1588-0800)로 문의하시기 바랍니다."
+      ],
+      "mentions": [
+        {
+          "organization": "조달청 전자입찰 콜센터",
+          "purpose": "전자입찰 등록·투찰이 곤란한 경우 문의",
+          "quote": "전자입찰참가 희망업체의 전산장비 준비부족 등의 사유로 전자입찰등록 및 투찰이 곤란한 경우에는 투찰시간 마감 24시간 이전에 조달청 전자입찰 콜센터 (전화: 지역번호 없 이 1588-0800)로 문의하시기 바라며,",
+          "page": 5,
+          "chunk_id": "doc_01_page_05_001"
+        },
+        {
+          "organization": "조달청 전자조달 콜센터",
+          "purpose": "전자입찰시스템 안내",
+          "quote": "카. 전자입찰시스템 안내: 조달청 전자조달 콜센터(1588-0800)로 문의하시기 바랍니다.",
+          "page": 5,
+          "chunk_id": "doc_01_page_05_001"
+        }
+      ],
+      "note": "같은 1588-0800 번호가 서로 다른 명칭·용도로 두 번 나옴. 문의처 채점은 전화번호 기준이지만 두 언급의 기관명·용도·인용문·위치를 모두 보존함."
     }
-  ]
+  ],
+  "cross_document_conflicts": [
+    {
+      "id": "X1",
+      "related": [
+        "Q4"
+      ],
+      "notice_says": "Q4(공고문 2쪽): 노트북컴퓨터(4321150301)·액정모니터(4321190201)·태블릿(4321150901) 세 세부품명을 모두 등록한 업체",
+      "xlsx_says": "물품내역서 XLSX(시트 '담당', 4~12행): 노트북 계열 5행, 모니터 4행이고 태블릿 품목 행이 없음",
+      "zip_says": "제품사양서 ZIP: 노트북 5행, 모니터 4행, PC 1행이고 태블릿 행이 없으며 PC(자료처리용 PC)가 포함됨",
+      "review_note": "공고문 요건과 첨부 품목 구성이 서로 다름. 원인을 추정하지 않으며 어느 문서가 맞다고 확정하지 않음. 사람 확인 필요."
+    },
+    {
+      "id": "X2",
+      "related": [
+        "reference_documents: 제품사양서 ZIP member 2 (LG 그램 +view)"
+      ],
+      "hwp_says": "LG모니터 3EA 사양서 HWP 본문 표 1번 행: 모니터, LG 그램 +view, 단위 대, 수량 1(2·3번 행은 빈 행이며 번호 2·3은 수량이 아님)",
+      "filename_says": "ZIP 안 파일명에 '3EA'가 들어 있음",
+      "xlsx_says": "물품내역서에 수량 3인 LG모니터 행(8행)이 있음. 이 사양서와의 대응은 확인하지 못함",
+      "review_note": "HWP 본문 기준 수량은 1이지만 파일명과 물품내역서는 3으로 읽힘. 어느 쪽이 최종 주문 수량인지 정하지 않으며 사람 확인이 필요함."
+    }
+  ],
+  "other_conditions_scope": "other_conditions(O1~O17)는 공고문의 주요 기타 조건을 고른 목록이며 모든 문장을 빠짐없이 담았다는 뜻이 아님. 핵심 F1 채점에서는 제외되고, 예측이 이 인용문과 겹치면 오답으로 세지 않고 무시하는 데만 쓰임."
 }

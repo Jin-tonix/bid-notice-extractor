@@ -23,6 +23,7 @@ def test_gold_quotes_exist_in_source():
     items = _all_items(gold)
     missing = [i["id"] for i in items if _n(i["quote"]) not in text]
     missing += [i["id"] for i in items for q in i.get("alt_quotes", []) if _n(q) not in text]
+    missing += [i["id"] for i in items for m in i.get("mentions", []) if _n(m["quote"]) not in text]
     assert missing == []
 
 
