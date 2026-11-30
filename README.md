@@ -147,7 +147,7 @@
 
 ## 검증
 
-- **CI 검증**: Python 3.12에서 GitHub Actions 실행 결과 `219 passed, 4 skipped`입니다. 4개 skip은 저장소에 올리지 않은 원본 `data/raw/` 파일이 필요한 테스트입니다. 테스트는 실제 외부 LLM을 호출하지 않고 가짜 HTTP/OCR 응답으로 검증합니다.
+- **CI 검증**: Python 3.12에서 GitHub Actions 실행 결과 `221 passed, 4 skipped`입니다. 4개 skip은 저장소에 올리지 않은 원본 `data/raw/` 파일이 필요한 테스트입니다. 테스트는 실제 외부 LLM을 호출하지 않고 가짜 HTTP/OCR 응답으로 검증합니다.
 - 정답셋의 인용문이 공고 PDF 원문에 있는지는 테스트로 확인합니다. 정답셋은 외부 검토를 거쳐 고쳤고 지금도 사람의 최종 확인 전(`draft`)입니다.
 - 실제 공고와 외부 사이트 5곳으로 end-to-end 실행했고, 웹 화면은 브라우저로 직접 확인했습니다(자동화 테스트로 남기지는 않았습니다).
 - 자동 테스트와 수동 검토를 구분한 상세 기록은 [docs/VALIDATION.md](docs/VALIDATION.md), 정답셋 항목별 체크리스트는 `data/gold/REVIEW.md`입니다.
