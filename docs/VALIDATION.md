@@ -1,6 +1,6 @@
 # BidLens 검증 기록
 
-README에는 결과와 한계를 적고, 이 문서에는 방법과 검증 이력을 모았습니다. A/B/C 실험 수치는 `data/results/experiments.json`과 `web/data/result.json`에 보존된 이전 기준선입니다. 2026-11-30 최신 코드 커밋 `1ae0bd0`의 GitHub Actions 실행 `46357690109`에서 `219 passed, 4 skipped`를 확인했습니다. 실제 원본 파일이 저장소에 없어 4개 테스트가 건너뛰어졌습니다.
+README에는 결과와 한계를 적고, 이 문서에는 방법과 검증 이력을 모았습니다. A/B/C 실험 수치는 `data/results/experiments.json`과 `web/data/result.json`에 보존된 이전 기준선입니다. 최신 `main` 커밋 `8b12b0d`의 GitHub Actions 실행 `46357885969`에서 `219 passed, 4 skipped`를 확인했습니다. 실제 원본 파일이 저장소에 없어 4개 테스트가 건너뛰어졌습니다.
 
 확인하지 못한 것과 사람이 아직 하지 않은 일은 맨 아래 "아직 확인하지 못한 것"에 따로 적었습니다.
 
