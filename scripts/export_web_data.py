@@ -42,13 +42,15 @@ def main() -> None:
 
     res = priv["result"]
     quals = [{"item": q["item"], "status": q["requirement_status"], "verification": q["verification_status"],
-              "quote": q["evidence_quote"], "location": loc(q["source_chunk_id"])}
+              "evidence_match": q.get("evidence_match", "unchecked"), "quote": q["evidence_quote"], "location": loc(q["source_chunk_id"])}
              for q in res["qualifications"] if q["source_chunk_id"] in public_chunks]
     docs = [{"name": d["document_name"], "status": d["requirement_status"], "stage": d["submission_stage"],
              "submitted_by": d["submitted_by"], "verification": d["verification_status"],
+             "evidence_match": d.get("evidence_match", "unchecked"),
              "quote": d["evidence_quote"], "location": loc(d["source_chunk_id"])}
             for d in res["documents"] if d["source_chunk_id"] in public_chunks]
     others = [{"condition": c["condition"], "category": c["category"], "verification": c["verification_status"],
+               "evidence_match": c.get("evidence_match", "unchecked"),
                "quote": c["evidence_quote"], "location": loc(c["source_chunk_id"])}
               for c in res["other_conditions"] if c["source_chunk_id"] in public_chunks]
     contacts = contact_rows([Contact.model_validate(c) for c in res.get("contacts", [])

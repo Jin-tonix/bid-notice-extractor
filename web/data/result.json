@@ -15,7 +15,9 @@
   "gold_status": "draft",
   "n_notices": 1,
   "n_gold": 24,
-  "generated_at": "2026-11-30"
+  "generated_at": "2026-11-30",
+  "result_version": "historical_baseline_before_rule_postprocess",
+  "latest_code_commit": "1ae0bd07513211ec751645894d628a36a62682be"
  },
  "qualifications": [
   {
@@ -422,10 +424,12 @@
   }
  ],
  "notes": [
+  "이 정적 결과는 조건부 상태·제출 주체 후처리와 인용문 정규화 적용 전 기준선 추출입니다. 최신 코드는 CI를 통과했지만 이 JSON은 최신 LLM 재실행 결과가 아닙니다. 최신 결과는 AI Gateway API 키를 설정한 뒤 run_experiments.py 및 export_web_data.py를 다시 실행해 생성해야 합니다.",
   "정답셋이 아직 사람의 검토 전(draft)이라 정확도는 잠정치이고, 공고 1건 기준입니다.",
   "필터는 Jev(typesafe-ai/jev)가 아니라 같은 계열의 무료 구간 판단 모델입니다. Jev는 유료 크레딧이 필요해 측정하지 못했습니다.",
   "비용은 토큰 수에 표시 단가를 곱한 추정치입니다(필터 비용은 게이트웨이 보고값).",
   "ZIP 안 견적서와 제품사양서에서 나온 항목은 개인 이름이 포함될 수 있어 이 페이지에서 제외했습니다.",
-  "근거 검증은 LLM이 아니라 Python이 합니다: 인용문이 인용한 chunk에 실제로 있고 파일명이 수집된 파일일 때만 검증됨입니다."
+  "근거 검증은 LLM이 아니라 Python이 합니다: 인용문이 인용한 chunk에 실제로 있고 파일명이 수집된 파일일 때만 검증됨입니다.",
+  "근거 인용과 정답셋은 draft 상태입니다. 원문 파일이 없는 CI 환경에서 Gold 원문 대조 테스트 4개는 skip됩니다."
  ]
 }
