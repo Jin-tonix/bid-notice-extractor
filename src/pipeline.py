@@ -17,7 +17,7 @@ from src.evidence_validator import validate
 from src.collector.collect import collect_notice
 from src.collector.models import Issue, NoticePage
 from src.jev_filter import JevError, JevScores, score_jev, select_jev
-from src.llm_extractor import SYSTEM_PROMPT, LLMStats, _schema, extract
+from src.llm_extractor import SYSTEM_PROMPT, LLMStats, _schema, extract, keep_contacts
 from src.retrieval import DEFAULT_QUERY, select_hybrid
 from src.schemas import Chunk, ExtractionResult, Source
 from src.ziputil import extract_zip
@@ -132,7 +132,7 @@ def extract_per_chunk(chunks: list[Chunk], title: str, deadline: float | None = 
             total.cache_hits += 1
         if res is None or st is None:
             res, st = extract([c], title, batch_chars=10**9)
-            for item in [*res.qualifications, *res.documents, *res.other_conditions]:
+            for item in [*res.qualifications, *res.documents, *res.other_conditions, *res.contacts]:
                 item.source_chunk_id = c.chunk_id  # 청크 단위 호출이라 출처는 모델이 아니라 우리가 정한다
             if not st.errors:  # 실패한 호출은 캐시하지 않는다
                 p.parent.mkdir(parents=True, exist_ok=True)
@@ -145,7 +145,8 @@ def extract_per_chunk(chunks: list[Chunk], title: str, deadline: float | None = 
         total.completion_tokens += st.completion_tokens
         total.seconds += st.seconds
         total.errors += st.errors
-        for kind in ("qualifications", "documents", "other_conditions"):
+        res.contacts = keep_contacts(res.contacts)
+        for kind in ("qualifications", "documents", "other_conditions", "contacts"):
             for item in getattr(res, kind):
                 key = (kind, re.sub(r"\s+", "", item.evidence_quote))
                 if key not in seen:

@@ -79,6 +79,10 @@ def _public(r: PipelineResult, seconds: float) -> dict:
         "other_conditions": [{"condition": c.condition, "category": c.category, "verification": c.verification_status,
                               "quote": c.evidence_quote, "location": _location(r, c.source_chunk_id)}
                              for c in res.other_conditions],
+        "contacts": [{"organization": c.organization, "name": c.name, "phone": c.phone, "email": c.email,
+                      "purpose": c.purpose, "verification": c.verification_status,
+                      "quote": c.evidence_quote, "location": _location(r, c.source_chunk_id)}
+                     for c in res.contacts],
         "issues": _issues(r.issues),
         "files": r.files,
         "counts": {"chunks_total": r.n_chunks, "chunks_to_llm": len(r.candidates), "llm_calls": r.llm.calls,

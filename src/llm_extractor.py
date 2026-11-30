@@ -17,6 +17,10 @@ Use ONLY the given excerpts. Return JSON only, matching the given schema.
   attachment as a submission requirement.
 - other_conditions: contract, delivery, penalty, warranty, selection or other rules that are neither a
   qualification nor a document (set category to a short English word).
+- contacts: the office or person a bidder should call or write to about this notice or its bidding system.
+  Only if a phone number or e-mail address is written. Do NOT list requesters/applicants, delivery recipients,
+  inspectors, signers or officials who merely appear in the text. Copy organization, name, phone, e-mail and purpose
+  exactly as written, otherwise not_found. evidence_quote must contain that phone number or e-mail address.
 - requirement_status: required, conditional (applies only in a stated case), recommended, or unclear.
 - submission_stage: bid_submission (submitted with or before the bid), awardee_only (required only from the selected
   awardee, or only when the issuer requests it after award), contract_execution (submitted or issued during contract,
@@ -167,6 +171,11 @@ def _norm(s: str) -> str:
     return re.sub(r"\s+", "", s)
 
 
+def keep_contacts(contacts: list) -> list:
+    """전화번호도 이메일도 없는 문의처(부서 이름만 있는 항목)는 쓸모가 없어 버린다."""
+    return [c for c in contacts if c.has_channel()]
+
+
 def extract(chunks: list[Chunk], notice_title: str, batch_chars: int = 5000,
             retries: int = 3, deadline: float | None = None) -> tuple[ExtractionResult, LLMStats]:
     stats = LLMStats()
@@ -180,7 +189,8 @@ def extract(chunks: list[Chunk], notice_title: str, batch_chars: int = 5000,
         res = _call(batch, notice_title, stats, retries, deadline)
         if res is None:
             continue
-        for kind in ("qualifications", "documents", "other_conditions"):
+        res.contacts = keep_contacts(res.contacts)
+        for kind in ("qualifications", "documents", "other_conditions", "contacts"):
             for item in getattr(res, kind):
                 key = (kind, _norm(item.evidence_quote))
                 if key not in seen:

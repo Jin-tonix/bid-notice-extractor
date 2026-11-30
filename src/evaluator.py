@@ -22,6 +22,12 @@ class Metrics(BaseModel):
     evidence_accuracy: float
     stage_accuracy: float | None = None  # 짝지어진 서류 중 제출 시점 구분이 정답과 같은 비율
     status_accuracy: float | None = None  # 짝지어진 항목 중 필수/조건부 구분이 정답과 같은 비율
+    # 문의처는 자격·서류와 성격이 달라 F1에 섞지 않고 따로 센다. 정답셋에 contacts 가 없으면 모두 None.
+    contact_tp: int | None = None
+    contact_n_gold: int | None = None
+    contact_n_pred: int | None = None
+    contact_precision: float | None = None
+    contact_recall: float | None = None
 
 
 GOLD_DIR = Path(__file__).resolve().parent.parent / "data" / "gold"
@@ -74,6 +80,40 @@ def gold_items(gold: dict) -> tuple[list[dict], list[dict]]:
     return quals, docs
 
 
+def _contact_keys(phone: str, email: str) -> set[str]:
+    """전화번호는 숫자만, 이메일은 소문자로 맞춘다. 'not_found' 같은 빈 값은 키가 되지 않는다."""
+    keys = set()
+    digits = re.sub(r"\D", "", phone or "")
+    if len(digits) >= 7:
+        keys.add("tel:" + digits)
+    if "@" in (email or ""):
+        keys.add("mail:" + email.strip().lower())
+    return keys
+
+
+def _contact_metrics(gold: dict, result: ExtractionResult) -> dict:
+    """정답 문의처와 예측을 1:1로 맞춘다. 이미 맞춘 정답과 같은 번호·주소를 또 낸 예측은 중복이라 오답으로 세지 않고 제외한다."""
+    golds = gold.get("contacts")
+    if golds is None:
+        return {}
+    gkeys = [_contact_keys(g.get("phone", ""), g.get("email", "")) for g in golds]
+    pkeys = [k for k in (_contact_keys(c.phone, c.email) for c in result.contacts
+                         if c.verification_status == "verified") if k]
+    used: set[int] = set()
+    tp = dup = 0
+    for p in pkeys:
+        free = next((j for j, g in enumerate(gkeys) if j not in used and g & p), None)
+        if free is not None:
+            used.add(free)
+            tp += 1
+        elif any(g & p for g in gkeys):
+            dup += 1
+    n_pred = len(pkeys) - dup
+    return {"contact_tp": tp, "contact_n_gold": len(golds), "contact_n_pred": n_pred,
+            "contact_recall": tp / len(golds) if golds else 0.0,
+            "contact_precision": tp / n_pred if n_pred else 0.0}
+
+
 def evaluate(gold: dict, result: ExtractionResult, candidates: list[Chunk],
              allow_draft: bool = False, notice_no: str | None = None) -> Metrics:
     if notice_no and not _same_notice(notice_no, gold.get("notice_no", "")):
@@ -121,4 +161,5 @@ def evaluate(gold: dict, result: ExtractionResult, candidates: list[Chunk],
         evidence_accuracy=verified / len(preds) if preds else 0.0,
         stage_accuracy=sum(st) / len(st) if st else None,
         status_accuracy=sum(ss) / len(ss) if ss else None,
+        **_contact_metrics(gold, result),
     )

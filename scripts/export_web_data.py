@@ -48,6 +48,10 @@ def main() -> None:
     others = [{"condition": c["condition"], "category": c["category"], "verification": c["verification_status"],
                "quote": c["evidence_quote"], "location": loc(c["source_chunk_id"])}
               for c in res["other_conditions"] if c["source_chunk_id"] in public_chunks]
+    contacts = [{"organization": c["organization"], "name": c["name"], "phone": c["phone"], "email": c["email"],
+                 "purpose": c["purpose"], "verification": c["verification_status"],
+                 "quote": c["evidence_quote"], "location": loc(c["source_chunk_id"])}
+                for c in res.get("contacts", []) if c["source_chunk_id"] in public_chunks]
     out = {
         "notice": {"title": notice["title"], "agency": notice["agency"], "notice_no": notice["notice_no"],
                    "posted": notice["posted"], "deadline": notice["deadline"],
@@ -57,7 +61,7 @@ def main() -> None:
                 "filter_model": "perplexity/pplx-decider-flash-v1.3 (판단 모델, Jev와 같은 계열)",
                 "gold_status": exp["gold_status"][0] if exp["gold_status"] else "none",
                 "n_notices": exp["n_notices"], "n_gold": exp["n_gold"], "generated_at": "2026-11-30"},
-        "qualifications": quals, "documents": docs, "other_conditions": others, "experiments": rows,
+        "qualifications": quals, "documents": docs, "other_conditions": others, "contacts": contacts, "experiments": rows,
         "notes": [
             "정답셋이 아직 사람의 검토 전(draft)이라 정확도는 잠정치이고, 공고 1건 기준입니다.",
             "필터는 Jev(typesafe-ai/jev)가 아니라 같은 계열의 무료 구간 판단 모델입니다. Jev는 유료 크레딧이 필요해 측정하지 못했습니다.",

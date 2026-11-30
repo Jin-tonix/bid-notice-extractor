@@ -54,7 +54,7 @@ if r:
     m[3].metric("추출 입력 chunk", len(r.candidates))
     m[4].metric("추출 시간(초)", round(r.llm.seconds))
     quals, docs = r.result.qualifications, r.result.documents
-    tab = st.tabs(["요약", "참여자격", "제출서류", "기타 조건", "원문 근거·평가"])
+    tab = st.tabs(["요약", "참여자격", "제출서류", "기타 조건", "문의처", "원문 근거·평가"])
     with tab[0]:
         st.write(f"**{n.title}** / {n.agency} / 게시 {n.posted} / 마감 {n.deadline}")
         st.write(f"참여자격 {len(quals)}개, 제출서류 {len(docs)}개. 방식: {VARIANTS[r.variant]}")
@@ -92,6 +92,11 @@ if r:
                    for c in r.result.other_conditions]
         st.dataframe(pd.DataFrame(oc_rows), use_container_width=True) if oc_rows else st.info("추출된 항목 없음")
     with tab[4]:
+        ct_rows = [{"기관·부서": c.organization, "담당자": c.name, "전화": c.phone, "이메일": c.email, "용도": c.purpose,
+                    "근거 검증": c.verification_status, "원문 인용": c.evidence_quote, "위치": where(c.source_chunk_id)}
+                   for c in r.result.contacts]
+        st.dataframe(pd.DataFrame(ct_rows), use_container_width=True) if ct_rows else st.info("추출된 문의처 없음")
+    with tab[5]:
         failed = [x for x in q_rows + d_rows if x["근거 검증"] != "verified"]
         if failed:
             st.error(f"근거 검증 실패 {len(failed)}개 - 직접 확인이 필요합니다")

@@ -28,7 +28,7 @@ def test_gold_quotes_exist_in_source():
 
 def _all_items(gold):
     return (gold["participation_requirements"] + gold["submission_documents"]
-            + gold["contract_documents"] + gold["other_conditions"])
+            + gold["contract_documents"] + gold["other_conditions"] + gold["contacts"])
 
 
 def test_gold_counts_ids_and_review_state():

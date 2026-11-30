@@ -65,7 +65,24 @@ class OtherCondition(BaseModel):
     verification_status: Verification = "unchecked"
 
 
+class Contact(BaseModel):
+    """공고에 문의처로 적힌 담당 부서·담당자. 값은 모두 원문에 적힌 그대로만 쓴다."""
+    organization: str = NOT_FOUND
+    name: str = NOT_FOUND
+    phone: str = NOT_FOUND
+    email: str = NOT_FOUND
+    purpose: str = NOT_FOUND  # 무엇에 대한 문의처인지(계약, 시스템 문의 등)
+    source_chunk_id: str
+    evidence_quote: str
+    verification_status: Verification = "unchecked"
+
+    def has_channel(self) -> bool:
+        """전화번호나 이메일이 하나라도 있어야 문의처로 쓸 수 있다."""
+        return self.phone != NOT_FOUND or self.email != NOT_FOUND
+
+
 class ExtractionResult(BaseModel):
     qualifications: list[Qualification] = Field(default_factory=list)
     documents: list[SubmissionDoc] = Field(default_factory=list)
     other_conditions: list[OtherCondition] = Field(default_factory=list)
+    contacts: list[Contact] = Field(default_factory=list)

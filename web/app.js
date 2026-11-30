@@ -3,7 +3,7 @@
 'use strict';
 
 const $ = (id) => document.getElementById(id);
-const TABS = [['qual', '참여자격'], ['docs', '제출서류'], ['cond', '기타 조건'], ['issues', '처리 문제'], ['rec', '저장된 결과']];
+const TABS = [['qual', '참여자격'], ['docs', '제출서류'], ['cond', '기타 조건'], ['contact', '문의처'], ['issues', '처리 문제'], ['rec', '저장된 결과']];
 const STATUS = { required: ['●', '필수'], conditional: ['◐', '조건부'], recommended: ['○', '권장'], unclear: ['?', '불명확'] };
 const VERIF = { verified: ['✓', '검증됨'], failed: ['✕', '검증 실패'], unchecked: ['–', '미확인'] };
 const STAGE = { bid_submission: '입찰 제출', awardee_only: '낙찰자만/요청 시', contract_execution: '계약 단계', unclear: '불명확' };
@@ -82,6 +82,10 @@ const NORM = {
   })),
   cond: (d) => list(d.other_conditions).map((x) => ({
     name: x.condition, verification: x.verification, quote: x.quote, location: x.location, meta: 'category' in x ? [['분류', val(x.category)]] : [],
+  })),
+  contact: (d) => list(d.contacts).map((x) => ({
+    name: [x.organization, x.name].filter((v) => !miss(v)).join(' ') || '문의처', verification: x.verification, quote: x.quote, location: x.location,
+    meta: [['전화', x.phone], ['이메일', x.email], ['용도', x.purpose]].filter(([, v]) => !miss(v)),
   })),
 };
 
@@ -195,7 +199,7 @@ function recorded(r) {
   out.append(dl);
   const n = r.notice || {};
   if (n.title) out.append(el('h3', `${n.title} (${val(n.agency)}, ${val(n.notice_no)})`, 'sec'));
-  [['참여자격', 'qual'], ['제출서류', 'docs']].forEach(([title, key]) => {
+  [['참여자격', 'qual'], ['제출서류', 'docs'], ['문의처', 'contact']].forEach(([title, key]) => {
     out.append(el('h3', title, 'sec'));
     out.append(cards(NORM[key](r), `${title}이 저장돼 있지 않습니다`, '저장된 결과에 이 항목이 없습니다.', 'h4'));
   });
@@ -232,7 +236,7 @@ function issues() { return S.live ? list(S.live.issues) : S.errIssues; }
 function renderTabs() {
   const counts = {
     qual: S.live && list(S.live.qualifications).length, docs: S.live && list(S.live.documents).length,
-    cond: S.live && list(S.live.other_conditions).length, issues: S.live || S.errIssues.length ? issues().length : null,
+    cond: S.live && list(S.live.other_conditions).length, contact: S.live && list(S.live.contacts).length, issues: S.live || S.errIssues.length ? issues().length : null,
   };
   [...$('tabs').children].forEach((b) => {
     const id = b.dataset.id;
@@ -345,10 +349,11 @@ function download(kind) {
   const safe = (v) => { const s = miss(v) ? '' : String(v); return /^[=+\-@\t\r]/.test(s) ? `'${s}` : s; }; // 엑셀 수식 실행 방지
   let body, type;
   if (kind === 'json') { body = JSON.stringify(d, null, 2); type = 'application/json'; } else {
-    const rows = [['구분', '항목', '상태', '단계', '제출 주체', '방식', '분류', '검증', '근거 인용', '위치']];
+    const rows = [['구분', '항목', '상태', '단계', '제출 주체', '방식', '분류', '검증', '근거 인용', '위치', '전화', '이메일']];
     list(d.qualifications).forEach((x) => rows.push(['참여자격', x.item, x.status, '', '', '', '', x.verification, x.quote, x.location]));
     list(d.documents).forEach((x) => rows.push(['제출서류', x.name, x.status, x.stage, x.submitted_by, x.method, '', x.verification, x.quote, x.location]));
     list(d.other_conditions).forEach((x) => rows.push(['기타 조건', x.condition, '', '', '', '', x.category, x.verification, x.quote, x.location]));
+    list(d.contacts).forEach((x) => rows.push(['문의처', [x.organization, x.name].filter((v) => !miss(v)).join(' '), '', '', '', '', x.purpose, x.verification, x.quote, x.location, x.phone, x.email]));
     body = '﻿' + rows.map((r) => r.map((c) => `"${safe(c).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     type = 'text/csv;charset=utf-8';
   }
