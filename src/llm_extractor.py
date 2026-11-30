@@ -3,6 +3,7 @@ import json
 import os
 import re
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import requests
 from pydantic import BaseModel, Field, ValidationError
@@ -181,17 +182,40 @@ def keep_contacts(contacts: list) -> list:
     return [c for c in contacts if c.has_channel()]
 
 
+def _merge_stats(total: LLMStats, part: LLMStats) -> None:
+    total.calls += part.calls
+    total.prompt_tokens += part.prompt_tokens
+    total.completion_tokens += part.completion_tokens
+    total.seconds += part.seconds
+    total.errors += part.errors
+    total.cache_hits += part.cache_hits
+    total.cost_usd += part.cost_usd
+
+
 def extract(chunks: list[Chunk], notice_title: str, batch_chars: int = 5000,
             retries: int = 3, deadline: float | None = None) -> tuple[ExtractionResult, LLMStats]:
+    """chunk 묶음(batch)마다 한 번씩 LLM 을 부른다. 묶음은 동시에(기본 4개, LLM_PARALLEL) 보내고 결과는 묶음 순서대로 합친다."""
     stats = LLMStats()
     merged = ExtractionResult()
     seen: set[tuple[str, str]] = set()
     batches = _batches(chunks, batch_chars)
-    for n, batch in enumerate(batches):
+    parts = [LLMStats() for _ in batches]  # 스레드마다 따로 세고 끝나면 합친다
+    results: list[ExtractionResult | None] = [None] * len(batches)
+    skipped: list[bool] = [False] * len(batches)
+
+    def run(i: int) -> None:
         if deadline is not None and time.time() > deadline:
-            stats.skipped_chunks = sum(len(b) for b in batches[n:])  # 시간 상한: 남은 batch 는 처리하지 않고 알린다
-            break
-        res = _call(batch, notice_title, stats, retries, deadline)
+            skipped[i] = True  # 시간 상한: 시작하지 못한 batch 는 처리하지 않고 알린다
+            return
+        results[i] = _call(batches[i], notice_title, parts[i], retries, deadline)
+
+    workers = max(1, min(int(os.environ.get("LLM_PARALLEL", "4")), len(batches) or 1))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        list(pool.map(run, range(len(batches))))
+    for part in parts:
+        _merge_stats(stats, part)
+    stats.skipped_chunks = sum(len(b) for b, sk in zip(batches, skipped) if sk)
+    for res in results:
         if res is None:
             continue
         res.contacts = keep_contacts(res.contacts)
