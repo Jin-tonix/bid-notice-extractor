@@ -64,6 +64,15 @@ def _retry_after(r) -> float:
 MAX_OUTPUT_TOKENS = 4096  # 추론형 모델이 끝없이 생성하는 것을 막는다(무료 nemotron이 한 chunk에 45k 토큰/771초를 쓴 적이 있다)
 
 
+def _max_tokens() -> int:
+    """응답 토큰 상한. 기본 4096 이고, 출력이 긴 빠른 모델을 쓸 때는 LLM_MAX_TOKENS 로 올린다(잘못된 값은 기본값)."""
+    try:
+        v = int(os.environ.get("LLM_MAX_TOKENS", ""))
+    except ValueError:
+        return MAX_OUTPUT_TOKENS
+    return v if 256 <= v <= 32000 else MAX_OUTPUT_TOKENS
+
+
 class LLMStats(BaseModel):
     calls: int = 0
     prompt_tokens: int = 0
@@ -110,7 +119,7 @@ def _chat(messages: list[dict], model: str) -> tuple[str, int, int, float]:
         r = requests.post(
             f"{base}/chat/completions",
             headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-            json={"model": model, "messages": messages, "max_tokens": MAX_OUTPUT_TOKENS,
+            json={"model": model, "messages": messages, "max_tokens": _max_tokens(),
                   "response_format": {"type": "json_schema",
                                       "json_schema": {"name": "extraction", "schema": _schema(), "strict": False}}},
             timeout=(10, int(os.environ.get("LLM_TIMEOUT", "60"))))
