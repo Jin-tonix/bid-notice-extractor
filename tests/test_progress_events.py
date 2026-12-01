@@ -9,7 +9,7 @@ from src import pipeline as P
 from src import service, streaming
 from src.collector.models import CollectResult, NoticePage
 from src.downloader import DownloadResult
-from src.jev_filter import JevScores, score_jev
+from src.decision_filter import DecisionScores, score_decisions
 from src.ocr import OcrBudget
 from src.schemas import Chunk, ExtractionResult, Qualification, Source
 
@@ -32,7 +32,7 @@ def _run_with_events(variant="C", events=None):
     def fake_score(cands, ctx, on_event=None, **k):
         if on_event:
             on_event({"event": "progress", "stage": "filter", "what": "calls", "done": 1, "total": 1})
-        return JevScores(scores={c.chunk_id: 0.9 for c in cands}, model="m")
+        return DecisionScores(scores={c.chunk_id: 0.9 for c in cands}, model="m")
 
     def fake_extract(cands, title, batch_chars=0, deadline=None, on_event=None):
         if on_event:
@@ -40,7 +40,7 @@ def _run_with_events(variant="C", events=None):
         return ExtractionResult(qualifications=[Qualification(item="i", source_chunk_id="c0", evidence_quote="x" * 20)]), L.LLMStats(calls=1)
     with patch("src.pipeline.collect_notice", return_value=CollectResult(page=page, adapter="generic")), \
          patch("src.pipeline.download_all", return_value=[]), patch("src.pipeline.collect_chunks", side_effect=fake_collect), \
-         patch("src.pipeline.score_jev", side_effect=fake_score), patch("src.pipeline.extract", side_effect=fake_extract):
+         patch("src.pipeline.score_decisions", side_effect=fake_score), patch("src.pipeline.extract", side_effect=fake_extract):
         return P.run_pipeline("http://x", variant, llm_batch=True, on_event=events.append if events is not None else None)
 
 
@@ -127,8 +127,8 @@ def test_judge_model_reports_one_progress_per_real_batch():
     resp.headers = {}
     resp.json.side_effect = lambda: {"answers": [], "usage": {}}
     ev = []
-    with patch("src.jev_filter.requests.post", return_value=resp):
-        score_jev(_chunks(5), "ctx", batch=2, key="k", on_event=ev.append)
+    with patch("src.decision_filter.requests.post", return_value=resp):
+        score_decisions(_chunks(5), "ctx", batch=2, key="k", on_event=ev.append)
     assert [(e["done"], e["total"]) for e in ev if e["stage"] == "filter"] == [(1, 3), (2, 3), (3, 3)]
 
 
