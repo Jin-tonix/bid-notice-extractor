@@ -117,7 +117,25 @@ def validate(result: ExtractionResult, chunks: list[Chunk], files: set[str]) -> 
         if match_type != "failed":
             item.evidence_quote = quote
         ok = _ok(item.source_chunk_id, item.evidence_quote, by_id, files)
+        if not ok and not isinstance(item, Contact):
+            ok = _relocate(item, chunks, files)  # 모델이 인용은 맞게 썼는데 조각(쪽) 번호만 잘못 적은 경우
         item.verification_status = "verified" if ok else "failed"
         if not ok:
             item.evidence_match = "failed"
     return out
+
+
+def _relocate(item, chunks: list[Chunk], files: set[str]) -> bool:
+    """인용이 지정한 조각에는 없지만 수집한 다른 조각에 원문 그대로(공백·문장부호 차이만) 있으면 출처를 그 조각으로 바로잡는다.
+    인용이 원문에 있는 경우에만 바꾸므로, 없는 문장을 인정하지는 않는다."""
+    original = item.evidence_quote
+    for c in chunks:
+        if c.chunk_id == item.source_chunk_id or c.source.filename not in files:
+            continue
+        quote, method = _canonical_quote(original, c.text)
+        if method in ("exact", "normalized") and _norm(quote) and _norm(quote) in _norm(c.text):
+            item.source_chunk_id = c.chunk_id
+            item.evidence_quote = quote
+            item.evidence_match = method
+            return True
+    return False
