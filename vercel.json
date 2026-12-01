@@ -4,6 +4,7 @@
   "buildCommand": null,
   "installCommand": null,
   "outputDirectory": "web",
+  "regions": ["icn1"],
   "functions": {
     "api/analyze.py": {
       "maxDuration": 180,
