@@ -7,7 +7,6 @@ from pathlib import Path
 
 import olefile
 import openpyxl
-import pymupdf
 from pydantic import BaseModel
 
 
@@ -33,11 +32,6 @@ def _check_container(path: Path) -> None:
 class Sheet(BaseModel):
     name: str
     rows: list[tuple[int, list[str]]]
-
-
-def parse_pdf(path: Path) -> list[tuple[int, str]]:
-    with pymupdf.open(path) as doc:
-        return [(i + 1, page.get_text()) for i, page in enumerate(doc)]
 
 
 def parse_xlsx(path: Path) -> list[Sheet]:
