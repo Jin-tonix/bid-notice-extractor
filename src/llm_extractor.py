@@ -117,7 +117,7 @@ def _chat(messages: list[dict], model: str) -> tuple[str, int, int, float]:
     """(본문, 입력 토큰, 출력 토큰, 비용 USD). LLM_BACKEND=ollama(기본) 또는 gateway(Vercel AI Gateway)."""
     if os.environ.get("LLM_BACKEND", "ollama") == "gateway":
         base = os.environ.get("DECISION_BASE_URL", "https://ai-gateway.vercel.sh/v1").rstrip("/")
-        key = os.environ.get("AI_GATEWAY_API_KEY") or os.environ.get("JEV_API_KEY", "")
+        key = os.environ.get("AI_GATEWAY_API_KEY", "")
         r = requests.post(
             f"{base}/chat/completions",
             headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
