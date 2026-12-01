@@ -20,7 +20,7 @@ from src.evidence_validator import validate
 from src.postprocess import normalize_result
 from src.collector.collect import collect_notice
 from src.collector.models import Issue, NoticePage
-from src.jev_filter import JevError, JevScores, score_jev, select_jev
+from src.decision_filter import DecisionError, DecisionScores, score_decisions, select_decisions
 from src.llm_extractor import SYSTEM_PROMPT, LLMStats, _schema, extract, keep_contacts
 from src.retrieval import DEFAULT_QUERY, select_hybrid
 from src.schemas import Chunk, ExtractionResult, Source
@@ -49,13 +49,13 @@ class PipelineResult(BaseModel):
     candidates: list[Chunk]
     result: ExtractionResult
     llm: LLMStats
-    jev_calls: int = 0
+    decision_calls: int = 0
     filter_model: str = ""
     issues: list[Issue] = Field(default_factory=list)
     adapter: str = ""
     filter_tokens: int = 0
     filter_cost_usd: float = 0.0
-    jev_scores: dict[str, float] = Field(default_factory=dict)
+    decision_scores: dict[str, float] = Field(default_factory=dict)
     timings: dict[str, float] = Field(default_factory=dict)
     warnings: list[str] = Field(default_factory=list)
     files: list[str] = Field(default_factory=list)
@@ -201,7 +201,7 @@ def extract_per_chunk(chunks: list[Chunk], title: str, deadline: float | None = 
 
 def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = lambda s: None,
                  k: int = 12, threshold: float | None = None,
-                 jev_scores: JevScores | None = None, reuse_parse: bool = False,
+                 decision_scores: DecisionScores | None = None, reuse_parse: bool = False,
                  max_llm_chunks: int | None = None, time_budget_s: float | None = None,
                  llm_batch: bool = False, strict: bool | None = None, data_dir: Path | None = None,
                  max_score_chunks: int | None = None,
@@ -260,19 +260,19 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
 
     begin("filter")
     t0 = time.time()
-    scores: JevScores | None = None
+    scores: DecisionScores | None = None
     cands = chunks
     if variant in ("B", "H"):
         cands = select_hybrid(chunks, DEFAULT_QUERY, k)
     if variant in ("B", "C"):
-        thr = threshold if threshold is not None else float(os.environ.get("JEV_THRESHOLD", "0.5"))
+        thr = threshold if threshold is not None else float(os.environ.get("DECISION_THRESHOLD", "0.5"))
         ctx = f"{page.title} / {page.agency} / {page.notice_no}"
         try:
-            scores = jev_scores or score_jev(cands, ctx, **ev)
+            scores = decision_scores or score_decisions(cands, ctx, **ev)
             unscored = [c for c in cands if c.chunk_id in set(scores.missing)]
-            cands = [c for c in cands if c in select_jev(cands, scores.scores, thr) or c in unscored]
-            warnings += [f"jev gave no score for {m}; chunk kept unfiltered" for m in scores.missing]
-        except JevError as e:
+            cands = [c for c in cands if c in select_decisions(cands, scores.scores, thr) or c in unscored]
+            warnings += [f"decision model gave no score for {m}; chunk kept unfiltered" for m in scores.missing]
+        except DecisionError as e:
             raise RuntimeError(f"decision model not available, variant {variant} not run: {e}") from e
     tick("filter", t0)
 
@@ -307,7 +307,7 @@ def run_pipeline(url: str, variant: str = "A", on_step: Callable[[str], None] = 
     tick("validate", t0)
     return PipelineResult(
         notice=page, variant=variant, n_chunks=len(chunks), candidates=cands, result=result, llm=stats,
-        jev_calls=scores.calls if scores else 0, filter_model=scores.model if scores else "",
-        filter_tokens=scores.input_tokens if scores else 0, filter_cost_usd=scores.cost_usd if scores else 0.0, jev_scores=scores.scores if scores else {},
+        decision_calls=scores.calls if scores else 0, filter_model=scores.model if scores else "",
+        filter_tokens=scores.input_tokens if scores else 0, filter_cost_usd=scores.cost_usd if scores else 0.0, decision_scores=scores.scores if scores else {},
         timings=timings, warnings=warnings, files=names, issues=issues, adapter=collected.adapter,
     )
