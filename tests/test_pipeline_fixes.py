@@ -7,7 +7,7 @@ import pytest
 
 import src.pipeline as P
 from src.collector.models import CollectResult, NoticePage
-from src.jev_filter import JevError, JevScores
+from src.decision_filter import DecisionError, DecisionScores
 from src.llm_extractor import LLMStats
 from src.parser import _section_key
 from src.schemas import Chunk, ExtractionResult, Source
@@ -29,8 +29,8 @@ def test_unknown_variant_raises():
         _run("Z")
 
 
-def test_jev_unavailable_means_not_run_never_fake_scores():
-    with patch("src.pipeline.score_jev", side_effect=JevError("HTTP 403")):
+def test_decision_unavailable_means_not_run_never_fake_scores():
+    with patch("src.pipeline.score_decisions", side_effect=DecisionError("HTTP 403")):
         with pytest.raises(RuntimeError, match="not run"):
             _run("C")
 
@@ -40,10 +40,10 @@ def test_parse_timing_measured_separately():
     assert set(r.timings) == {"fetch", "download", "parse", "filter", "extract", "validate"}
 
 
-def test_preset_jev_scores_are_reused_without_calls():
-    scores = JevScores(scores={"c0": 0.9, "c1": 0.1, "c2": 0.8}, calls=1)
-    with patch("src.pipeline.score_jev") as sj:
-        r = _run("C", threshold=0.5, jev_scores=scores)
+def test_preset_decision_scores_are_reused_without_calls():
+    scores = DecisionScores(scores={"c0": 0.9, "c1": 0.1, "c2": 0.8}, calls=1)
+    with patch("src.pipeline.score_decisions") as sj:
+        r = _run("C", threshold=0.5, decision_scores=scores)
     assert sj.call_count == 0
     assert [c.chunk_id for c in r.candidates] == ["c0", "c2"]
 
