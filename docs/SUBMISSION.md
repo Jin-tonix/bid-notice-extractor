@@ -21,7 +21,7 @@
 | 규칙(Python) | 수집과 첨부 다운로드, 파일 형식 검증, ZIP 안전 해제, 텍스트 파싱과 조각 나누기, 조건 단서에 따른 필수/조건부 보정, 제출 단계·주체 정합성 보정, 인용문 정규화와 원문 일치 검증, 평가 지표 계산 | 없음 |
 | 판단 모델 | 조각마다 "참가자격이나 제출서류가 들어 있는가?"에 확률(0~1)로만 답합니다. 글은 쓰지 않고, 0.5 이상인 조각만 다음 단계로 넘깁니다. | `perplexity/pplx-decider-flash-v1.3` |
 | 추출 LLM | 판단 모델이 남긴 조각만 읽고, 어떤 문장이 자격·서류·기타 조건인지 판단하고, 제출 시점을 1차 분류하고, 원문 인용 구절을 고릅니다. | `alibaba/qwen3-next-80b-a3b-instruct` |
-| 글자 읽기(스캔·이미지) | 내 컴퓨터는 PaddleOCR(한국어), Vercel 웹은 PaddleOCR을 올릴 수 없어서 비전 모델이 읽습니다. | PaddleOCR / `google/gemini-2.5-flash-lite` |
+| 글자 읽기(스캔·이미지) | PaddleOCR(한국어)은 Vercel에 올릴 수 없어서, 대신 무료 비전 모델이 스캔·이미지의 글자를 읽습니다. | `google/gemini-2.5-flash-lite` |
 
 "조각(chunk)"은 공고문과 첨부파일을 항목·문단 단위(최대 1,000자 안팎)로 나눈 단위이고, 기준 공고는 37개 조각이 됩니다. 글자 읽기 결과 정리(겹침 제거, DBSCAN 방식 줄 묶기 등)는 이전 프로젝트 We:Review(OCR-LLM)의 OCR 후처리 중 입찰공고에 맞는 부분만 가져와 썼습니다.
 
@@ -53,5 +53,5 @@
 
 - Claude Code(Anthropic): 설계, 구현, 테스트 작성, 코드 리뷰, 문서 작성의 대부분을 대화로 진행했습니다. 구현은 테스트를 먼저 쓰고 통과시키는 방식으로 했고, 완료 보고 전에 테스트 실행 결과를 확인했습니다.
 - ChatGPT·Codex(OpenAI): 과제 범위 재검토, 인용 검증·후처리 로직, 코드 교차 검토에 사용했습니다.
-- 서비스 안에서 쓰는 모델: 판단 `perplexity/pplx-decider-flash-v1.3`, 추출 `alibaba/qwen3-next-80b-a3b-instruct`, 이미지 글자 읽기는 내 컴퓨터에서 PaddleOCR(한국어), Vercel 웹에서 AI Gateway의 비전 모델 `google/gemini-2.5-flash-lite`. 서비스 안의 모델 호출은 모두 Vercel AI Gateway를 거칩니다.
+- 서비스 안에서 쓰는 모델: 판단 `perplexity/pplx-decider-flash-v1.3`, 추출 `alibaba/qwen3-next-80b-a3b-instruct`, 이미지 글자 읽기는 PaddleOCR을 Vercel에 올릴 수 없어서 대신 쓰는 AI Gateway의 무료 비전 모델 `google/gemini-2.5-flash-lite`. 서비스 안의 모델 호출은 모두 Vercel AI Gateway를 거칩니다.
 - 사람이 한 일: 과제 해석과 방향 결정, 정답셋 항목 확인, 배포와 공개 범위 결정. AI가 낸 결과는 테스트와 원문 대조로 검증했습니다.
