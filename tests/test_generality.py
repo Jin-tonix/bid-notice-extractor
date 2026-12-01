@@ -6,7 +6,7 @@ import pytest
 
 from src.evaluator import evaluate, find_gold
 from src.evidence_validator import validate
-from src.jev_filter import QUESTION
+from src.decision_filter import QUESTION
 from src.llm_extractor import SYSTEM_PROMPT
 from src.retrieval import DEFAULT_QUERY
 from src.schemas import Chunk, ExtractionResult, OtherCondition, Qualification, Source, SubmissionDoc
