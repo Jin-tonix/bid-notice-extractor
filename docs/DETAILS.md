@@ -130,8 +130,8 @@
 
 추론 과정을 길게 거치는 모델(`qwen3.7-flash`, `gpt-5-nano`)은 시간이 10배 이상 걸려 실사용 속도 기준에서 제외했습니다. 로컬 Ollama 모델은 CPU에서 느려 기본값으로 쓰지 않았고 `LLM_BACKEND=ollama`로만 선택할 수 있습니다. 필터 모델은 이 테스트 공고의 정답 chunk로 골랐기 때문에 다른 공고에서도 같다고 보장하지 않습니다.
 
-### 판단 모델과 Jev의 관계
-처음 구상은 Jev(TypeSafe)의 Noul 판단으로 chunk를 거르는 것이었습니다. Jev는 이 계정에서 유료 크레딧이 필요해(403) 쓰지 못했고, 같은 방식(Vercel 통합 Decisions API `/v1/decisions`)으로 쓰는 무료 구간 판단 모델로 같은 가설("판단 모델만으로 BM25·벡터 없이 관련 chunk를 거를 수 있는가")을 검증했습니다. `DECISION_MODEL=typesafe-ai/jev` 한 줄이면 Jev로 바꿀 수 있습니다. 판단 모델들의 정확도는 공개 벤치마크에서 몇 점 차이였지만([arXiv 2610.38448](https://arxiv.org/pdf/2610.38448), [Arize](https://arize.com/blog/decision-model-benchmark/), [DecideBench](https://github.com/choyiny/decidebench)) **Jev를 직접 측정한 것은 아닙니다.**
+### 판단 모델(Decisions API)
+chunk마다 "참가자격이나 제출서류가 들어 있는가?"를 예/아니오 확률로 묻는 판단 모델을 씁니다(Jev 같은 종류의 모델이고, Vercel 통합 Decisions API `/v1/decisions`로 호출합니다). 무료 구간에서 쓸 수 있는 판단 모델 13개를 비교해 `perplexity/pplx-decider-flash-v1.3`을 골랐고, `DECISION_MODEL` 환경변수로 다른 판단 모델로 바꿀 수 있습니다. 검증한 가설은 "판단 모델만으로 BM25·벡터 없이 관련 chunk를 거를 수 있는가"입니다. 판단 모델들의 정확도는 공개 벤치마크에서 몇 점 차이였습니다([arXiv 2610.38448](https://arxiv.org/pdf/2610.38448), [Arize](https://arize.com/blog/decision-model-benchmark/), [DecideBench](https://github.com/choyiny/decidebench)).
 
 ## 실행과 배포
 
