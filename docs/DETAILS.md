@@ -96,10 +96,9 @@
 | `preprocess_for_ocr`, `safe_ocr` | `normalize_image` | 유니코드 경로·bytes·PIL(EXIF)·채널·dtype 정규화는 그대로. 실패 시 빈 128x128 이미지를 돌려주던 것을 예외로 변경(오류를 "텍스트 없음"으로 숨기지 않기 위해) |
 | `extract_full_results_from_ocr` | `parse_predict` | PaddleOCR 3.x `predict()` 구조(`rec_texts`, `rec_scores`, `rec_boxes`)용 어댑터로 재작성. 영수증용 HEADER/FOOTER 영역 분류 제외 |
 | `bbox_iou`, `dedupe_by_iou` | `bbox_iou`, `dedupe_lines` | 같은 페이지끼리, 신뢰도 높은 쪽 유지(그대로) |
-| `compute_global_xy`, `ensure_global_coords` | `with_global_coords` | 페이지 번호를 반영한 문서 전체 좌표(그대로) |
 | `sort_with_line_clustering`(DBSCAN) | `group_rows`, `row_text` | y 중심 줄 묶기와 여러 줄 박스 분리는 재사용. 1차원 DBSCAN(min_samples=1)은 간격 기준 분할과 같아 scikit-learn 없이 구현. **가로 간격이 큰 글상자는 `\|`로 칸을 구분**해 표의 열을 한 문장으로 합치지 않음 |
 
-  가져오지 않은 것: 리뷰·쇼핑 노이즈 제거, 가격 기반 중복 제거, 상품명 두 줄 병합, 상품 이미지 탐지·마스킹, 긴 영수증 세로 타일링, 페이지 연결.
+  가져오지 않은 것: 페이지 간 전역 좌표(파이프라인에서 쓰지 않음), 리뷰·쇼핑 노이즈 제거, 가격 기반 중복 제거, 상품명 두 줄 병합, 상품 이미지 탐지·마스킹, 긴 영수증 세로 타일링, 페이지 연결.
 - **근거 보존**: OCR 결과는 줄 단위로 텍스트, 신뢰도, bbox, 페이지 번호, 원본 파일명, (HWPX면) 내부 이미지 경로를 `Chunk.ocr_lines`와 `Source`에 그대로 남깁니다.
 - **실측한 것과 공식 수치의 구분**: 이 프로그램에서 직접 잰 값(`data/results/ocr_speed.json`, 1회 측정)은 스캔 PDF 1쪽(공고문 2쪽을 이미지로 만든 것) **약 25초**(CPU, Intel i7 6코어, 인식 배치 1)이고, 핵심 문구 10개를 모두 인식했습니다(평균 신뢰도 0.96). 인식 배치를 기본값으로 두면 같은 쪽이 약 45초였습니다. 공식 문서의 한국어 인식 모델 수치(평균 정확도 88.0%, CPU 추론 시간 표기)는 PaddleOCR 팀의 벤치마크이며 **우리가 측정한 값이 아닙니다**. 엔진 간 문자 오류율(CER) 비교는 하지 않았습니다.
 - 한계: 다단 문서는 줄 단위로 읽어 열이 번갈아 나올 수 있습니다(좌표는 보존). 스캔 PDF는 파일당 10쪽까지만 OCR합니다(`MAX_OCR_PAGES`).
