@@ -339,7 +339,7 @@ def _post_vision(url: str, key: str, body: dict) -> dict:
 
 def recognize_gateway(img: Any, page_number: int = 1, source_filename: str = "", image_path: str | None = None) -> list[OcrLine]:
     data, mime = _image_payload(img)
-    key = os.environ.get("AI_GATEWAY_API_KEY") or os.environ.get("JEV_API_KEY", "")
+    key = os.environ.get("AI_GATEWAY_API_KEY", "")
     if not key:
         raise OcrUnavailable("이미지 인식 모델의 키가 설정되어 있지 않습니다")
     model = os.environ.get("OCR_VISION_MODEL", VISION_MODEL)
