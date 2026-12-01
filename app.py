@@ -24,7 +24,7 @@ url = st.text_input("공고 URL", "https://bluejodal.kr/notices/2826322")
 c1, c2, c3 = st.columns(3)
 variant = c1.selectbox("방식", list(VARIANTS), index=list(VARIANTS).index("C"), format_func=VARIANTS.get)
 k = c2.number_input("BM25+벡터 후보 수 k", 3, 60, 12)
-thr = c3.slider("Jev 임계값", 0.1, 0.9, 0.5, 0.1)
+thr = c3.slider("판단 모델 임계값", 0.1, 0.9, 0.5, 0.1)
 
 if st.button("분석 시작", type="primary"):
     done: list[str] = []
@@ -60,7 +60,7 @@ if r:
         st.write(f"**{n.title}** / {n.agency} / 게시 {n.posted} / 마감 {n.deadline}")
         st.write(f"참여자격 {len(quals)}개, 제출서류 {len(docs)}개. 방식: {VARIANTS[r.variant]}")
         st.write(f"LLM 호출 {r.llm.calls}회, 토큰 입력 {r.llm.prompt_tokens} / 출력 {r.llm.completion_tokens}, "
-                 f"Jev 호출 {r.jev_calls}회, API 비용 0원(로컬 모델)")
+                 f"판단 모델 호출 {r.decision_calls}회, API 비용 0원(로컬 모델)")
         st.json(r.timings)
         st.caption(f"수집 어댑터: {r.adapter}")
         for i in r.issues:  # 지원하지 않는 형식, 다운로드 실패 등을 파일명과 사유로 보여 준다
