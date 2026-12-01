@@ -9,7 +9,7 @@ import requests
 from dotenv import load_dotenv
 
 from src.evaluator import evaluate, find_gold, gold_items
-from src.jev_filter import JevScores
+from src.decision_filter import DecisionScores
 from src.pipeline import CollectionError, run_pipeline
 
 DEFAULT_URL = "https://bluejodal.kr/notices/2826322"
@@ -37,7 +37,7 @@ def main() -> None:
             for thr in thrs:
                 t0 = time.time()
                 try:
-                    r = run_pipeline(url, v, k=a.k, threshold=thr, jev_scores=shared, reuse_parse=True)
+                    r = run_pipeline(url, v, k=a.k, threshold=thr, decision_scores=shared, reuse_parse=True)
                 except CollectionError as e:
                     rows.append({"url": url, "variant": v, "status": "collection failed",
                                  "issues": [i.model_dump() for i in e.issues]})
@@ -48,7 +48,7 @@ def main() -> None:
                     print(v, thr, "NOT RUN:", e)
                     break
                 if v in ("B", "C") and shared is None:
-                    shared = JevScores(scores=r.jev_scores, calls=0, model=r.filter_model)
+                    shared = DecisionScores(scores=r.decision_scores, calls=0, model=r.filter_model)
                 if not gold_loaded:
                     path = Path(a.gold) if a.gold else find_gold(r.notice.notice_no)
                     gold = json.loads(path.read_text(encoding="utf-8")) if path else None
@@ -57,8 +57,8 @@ def main() -> None:
                         n_gold_by_notice[r.notice.notice_no] = sum(len(x) for x in gold_items(gold))
                 row = {"url": url, "notice_no": r.notice.notice_no, "variant": v, "threshold": thr, "status": "ok",
                        "n_chunks": r.n_chunks, "n_candidates": len(r.candidates), "llm": r.llm.model_dump(),
-                       "jev_calls": r.jev_calls, "filter_model": r.filter_model, "filter_tokens": r.filter_tokens,
-                       "filter_cost_usd": r.filter_cost_usd, "jev_missing": r.warnings,
+                       "decision_calls": r.decision_calls, "filter_model": r.filter_model, "filter_tokens": r.filter_tokens,
+                       "filter_cost_usd": r.filter_cost_usd, "decision_missing": r.warnings,
                        "candidate_ids": [c.chunk_id for c in r.candidates], "timings": r.timings,
                        "wall_seconds": round(time.time() - t0, 1), "issues": [i.model_dump() for i in r.issues]}
                 if gold:
