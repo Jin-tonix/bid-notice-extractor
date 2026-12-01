@@ -1,5 +1,7 @@
 # BidLens 제출 설명
 
+지원 회사: 일렉테리어 / 지원자: 목진희
+
 ## 1. 제출물
 
 - 실행 화면(Vercel): https://bid-notice-extractor.vercel.app/ 에서 공고 URL을 넣으면 바로 분석합니다. 예시 버튼으로 과제 기준 공고(한국해양과학기술원 BlueJodal 공고)를 넣을 수 있습니다.
