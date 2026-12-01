@@ -1,11 +1,11 @@
 {
   "notice_no": "R26BK01834757",
   "status": "reviewed",
-  "reviewed_by": "Submitter (Jin-tonix) review + AI (Claude) re-check of all quotes/pages against the official PDF",
+  "reviewed_by": "Human review + AI (Claude) re-check of all quotes/pages against the official PDF",
   "reviewed_at": "2026-12-01",
   "source_pdf_url": "https://www.g2b.go.kr/pn/pnp/pnpe/UntyAtchFile/downloadFile.do?bidPbancNo=R26BK01834757&bidPbancOrd=000&fileSeq=2&fileType=&prcmBsneSeCd=01",
   "source_pdf_sha256": "e6f5bc4b64c6d547a6703e67e51c831c1bb690c48d6ebebaa49a81052adb5ccc",
-  "note": "AI-drafted from the official notice PDF. Scope: participation requirements (Q1-Q10), submission documents (D1-D12), contract-stage documents (C1-C2), and separately labeled supplementary conditions/contacts. Buyer-provided product-list and product-specification quantity/model comparisons are outside this assignment's evaluation scope. Reviewed 2026-12-01: submitter review plus an AI (Claude) re-check. The official PDF (sha256 matches) was re-read in full; all 52 quotes (quote, alt_quotes, mentions) were found in it and the page numbers match. No items were changed in this review.",
+  "note": "AI-drafted from the official notice PDF. Scope: participation requirements (Q1-Q10), submission documents (D1-D12), contract-stage documents (C1-C2), and separately labeled supplementary conditions/contacts. Buyer-provided product-list and product-specification quantity/model comparisons are outside this assignment's evaluation scope. Reviewed 2026-12-01: human review plus an AI (Claude) re-check. The official PDF (sha256 matches) was re-read in full; all 52 quotes (quote, alt_quotes, mentions) were found in it and the page numbers match. No items were changed in this review.",
   "participation_requirements": [
     {
       "id": "Q1",
