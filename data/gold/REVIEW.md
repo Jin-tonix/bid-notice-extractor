@@ -1,6 +1,6 @@
 # 정답셋 검토 체크리스트 (KIOST R26BK01834757)
 
-현재 상태: `status: reviewed` (2026-12-01 승인). 제출자가 검토했고, AI(Claude)가 공식 PDF 5쪽을 전부 다시 읽고 인용문을 대조한 뒤 승인했습니다. 승인 과정에서 정답 항목은 하나도 바꾸지 않았습니다.
+현재 상태: `status: reviewed` (2026-12-01 승인). 사람이 검토했고, AI(Claude)가 공식 PDF 5쪽을 전부 다시 읽고 인용문을 대조한 뒤 승인했습니다. 승인 과정에서 정답 항목은 하나도 바꾸지 않았습니다.
 
 원문 공고 PDF: https://www.g2b.go.kr/pn/pnp/pnpe/UntyAtchFile/downloadFile.do?bidPbancNo=R26BK01834757&bidPbancOrd=000&fileSeq=2&fileType=&prcmBsneSeCd=01
 
@@ -12,7 +12,7 @@
 | 2차 검토 반영(D7, Q10, K1~K3, O8·O9, O16·O17) | 반영함 | AI(Claude), 2026-11-30 | 새로 쓴 인용문은 PDF chunk 안에 있는지 확인. 기존 ID·인용문은 바뀌지 않음 |
 | 인용문이 PDF chunk 안에 있는지 | 자동 확인 | 테스트 `test_gold_schema` | 문의처 K1~K3와 그 언급(`mentions`) 포함 |
 | 공식 PDF 전체 재대조 | 확인함 | AI(Claude), 2026-12-01 | PDF sha256이 정답셋에 적힌 값과 일치. 인용문 52개(대표 인용 + 대체 인용문 + 문의처 언급)가 모두 PDF 원문에 있고, 항목에 적힌 쪽수와 일치함. 참가자격(3장 가~아), 제출서류(5장 가~다, 6장 나·바, 7장 나, 8장 다, 9장 마)에서 빠진 항목 없음 |
-| 최종 승인 | **승인함** | 제출자 검토 + AI(Claude) 재검토, 2026-12-01 | `status: reviewed`, `reviewed_by`, `reviewed_at` 기록 |
+| 최종 승인 | **승인함** | 사람 검토 + AI(Claude) 재검토, 2026-12-01 | `status: reviewed`, `reviewed_by`, `reviewed_at` 기록 |
 
 ## 2. 확인 항목과 결과 (2026-12-01)
 
