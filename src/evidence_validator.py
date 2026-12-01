@@ -79,7 +79,8 @@ def _canonical_quote(quote: str, source_text: str, anchors: list[str] | None = N
             a, b = max(spans, key=lambda sp: sp[1] - sp[0])
             excerpt = _source_excerpt(source_text, offsets, a, min(b, a + MAX_QUOTE_CHARS))
             return (excerpt, "recovered") if excerpt else (quote, "failed")
-        return quote, "failed"
+        # 조각 하나가 원문과 조금 달라도(예: 생략한 괄호 때문에 '을'이 '를'로 바뀐 경우) 곧바로 실패로 두지 않고,
+        # 아래의 32자 이상 연속 일치 복구로 넘긴다. 최종 인용은 항상 원문에서 잘라 온 구절이다.
 
     # 표현이 일부 달라도 32자 이상 연속으로 원문과 일치하는 구절만 복구한다.
     match = SequenceMatcher(None, q_norm, source_norm, autojunk=False).find_longest_match(
