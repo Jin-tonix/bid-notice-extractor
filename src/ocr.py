@@ -6,11 +6,10 @@
 #   parse_predict        <- extract_full_results_from_ocr   (PaddleOCR 3.x predict() 구조 rec_texts/rec_scores/rec_boxes 용으로 재작성)
 #                            영수증용 HEADER/FOOTER 영역 분류, 가격 판정은 제외
 #   bbox_iou, dedupe_lines <- bbox_iou / dedupe_by_iou       (같은 페이지끼리, 높은 신뢰도 우선)
-#   with_global_coords   <- compute_global_xy / ensure_global_coords  (페이지 간 좌표)
 #   group_rows           <- sort_with_line_clustering        (y 중심 DBSCAN 줄 묶기 + 여러 줄 박스 분리)
 #                            1차원에서 DBSCAN(eps, min_samples=1)은 간격이 eps 를 넘는 곳에서 자르는 것과 같아서
 #                            scikit-learn 없이 같은 동작을 구현했다. 줄 안의 서로 먼 칸은 " | "로 구분해 합치지 않는다
-# 가져오지 않음: 리뷰·쇼핑 노이즈, 가격 중복 제거, 상품명 두 줄 병합, 상품 이미지 탐지·마스킹, 세로 타일링, 페이지 연결
+# 가져오지 않음: 페이지 간 전역 좌표(파이프라인에서 쓰지 않아 뺐다), 리뷰·쇼핑 노이즈, 가격 중복 제거, 상품명 두 줄 병합, 상품 이미지 탐지·마스킹, 세로 타일링, 페이지 연결
 import base64
 import io
 import json
@@ -58,8 +57,6 @@ class OcrLine(BaseModel):
     page_number: int = 1
     source_filename: str = ""
     image_path: str | None = None  # HWPX 안 이미지 경로 등
-    global_x: float | None = None
-    global_y: float | None = None
     has_box: bool = True  # False 이면 bbox 는 자리표시(글자만 읽은 경우)
     engine: str | None = None  # 'gateway:<모델>' 이면 좌표·신뢰도를 주지 않는 이미지 인식 모델이 읽은 줄이다(bbox·confidence 는 자리표시)
 
@@ -189,13 +186,6 @@ def dedupe_lines(lines: list[OcrLine], iou_thresh: float = IOU_DEDUPE) -> list[O
         elif ln.confidence > dup.confidence:
             kept[kept.index(dup)] = ln
     return kept
-
-
-def with_global_coords(lines: list[OcrLine], page_height: float) -> list[OcrLine]:
-    """페이지 번호를 반영한 문서 전체 좌표(global_y)를 채운다(여러 페이지가 y 축에서 겹치지 않도록 10% 간격)."""
-    margin = page_height * 0.1
-    return [ln.model_copy(update={"global_x": ln.bbox[0],
-                                  "global_y": (ln.page_number - 1) * (page_height + margin) + ln.bbox[1]}) for ln in lines]
 
 
 def _yc(ln: OcrLine) -> float:
