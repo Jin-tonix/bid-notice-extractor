@@ -34,10 +34,9 @@
 |---|---|---|
 | 관련 부분 고르기 | 판단 모델(Decisions API) | `perplexity/pplx-decider-flash-v1.3` |
 | 항목 추출 | 추출 LLM | `alibaba/qwen3-next-80b-a3b-instruct` |
-| 스캔·이미지 글자 읽기(Vercel 웹) | 비전 모델 | `google/gemini-2.5-flash-lite` |
-| 스캔·이미지 글자 읽기(내 컴퓨터) | OCR | PaddleOCR(한국어) |
+| 스캔·이미지 글자 읽기 | 무료 비전 모델(PaddleOCR 대신) | `google/gemini-2.5-flash-lite` |
 
-스캔·이미지 글자 읽기는 실행 환경에 따라 다릅니다. 내 컴퓨터에서는 PaddleOCR(한국어)을 쓸 수 있지만, Vercel에서는 PaddleOCR을 돌릴 수 없어서 대신 비전 모델(`gemini-2.5-flash-lite`)로 글자를 읽습니다.
+스캔·이미지 글자 읽기는 PaddleOCR(한국어)을 Vercel에 올릴 수 없어서, 대신 무료 비전 모델(`gemini-2.5-flash-lite`)로 읽습니다. PaddleOCR 코드는 저장소에 남아 있어 내 컴퓨터에서는 쓸 수 있습니다.
 
 **글자 읽기 결과 정리는 We:Review(OCR-LLM)에서 가져왔습니다.** 이전 프로젝트인 We:Review([OCR-LLM](https://github.com/Jin-tonix/OCR-LLM))의 OCR 후처리 코드 중 입찰공고에 맞는 부분만 가져와 `src/ocr.py`에 적용했습니다. 영수증·쇼핑 전용 로직(가격 중복 제거, 상품명 병합, 상품 이미지 마스킹 등)과, 쓰지 않는 페이지 간 전역 좌표는 가져오지 않았습니다.
 
@@ -62,7 +61,7 @@
 | 스캔 PDF | 글자층이 거의 없고 페이지의 30% 이상을 이미지가 덮을 때만 OCR. 파일당 10쪽까지만 읽음 |
 | HWP / HWPX | 직접 만든 파서(HWP는 olefile 레코드, HWPX는 XML). HWPX 안의 그림은 따로 OCR해서 별도 조각으로 둠 |
 | XLSX | openpyxl |
-| PNG, JPG | OCR(내 컴퓨터는 PaddleOCR, Vercel은 비전 모델) |
+| PNG, JPG | 비전 모델로 글자 읽기 |
 | ZIP | 깊이·개수·크기·경로 탈출을 검사한 뒤 안전하게 해제 |
 
 Docling, MinerU 같은 범용 문서 파서는 HWP 지원이 확인되지 않아 쓰지 않고 직접 구성했습니다. 모든 조각에는 원본 파일명, 쪽, (OCR이면) 좌표와 신뢰도를 남겨서 인용 위치를 추적합니다.
