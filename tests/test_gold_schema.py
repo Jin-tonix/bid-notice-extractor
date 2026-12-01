@@ -39,7 +39,7 @@ def test_gold_counts_ids_and_review_state():
     assert len(gold["contract_documents"]) == 2
     ids = [i["id"] for i in _all_items(gold)]
     assert len(ids) == len(set(ids))
-    assert gold["status"] == "draft" and gold["reviewed_by"] is None  # 사람이 확인하기 전에는 reviewed 금지
+    assert gold["status"] == "reviewed" and gold["reviewed_by"]  # reviewed 로 바꿀 때는 누가 검토했는지 기록이 있어야 한다
 
 
 def test_contract_documents_are_contract_execution_and_required():
