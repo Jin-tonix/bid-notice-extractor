@@ -69,3 +69,20 @@ def test_changed_digits_still_fail_even_if_punctuation_ignored():
                source=Source(filename="a.pdf", file_type="pdf", page=3))
     q = _q(cid="c4", quote="낙찰자는 낙찰통보를 받은 후 9일 이내에 계약을 체결해야 함")
     assert validate(ExtractionResult(qualifications=[q]), [ch], {"a.pdf"}).qualifications[0].verification_status == "failed"
+
+
+def test_ellipsis_quote_with_one_altered_piece_recovers_from_long_match():
+    from src.evidence_validator import _canonical_quote
+    src = ("나. 제품사양서 상의 제조사 및 모델명은 참고용이며, 견적서 제출자가 공급하고자 하는 물품의 규격·품질 등이 참고용 모델보다 "
+           "동등 이상인 경우 견적서 제출자는 이를 객관적으로 입증할 수 있는 자료(가격 및 성능 등 증빙서류 등)을 반드시 제출해야 합니다.")
+    q = ("제품사양서 상의 제조사 및 모델명은 참고용이며, 견적서 제출자가 공급하고자 하는 물품의 규격·품질 등이 참고용 모델보다 동등 이상인 경우 "
+         "견적서 제출자는 이를 객관적으로 입증할 수 있는 자료...를 반드시 제출해야 합니다.")
+    quote, method = _canonical_quote(q, src)
+    assert method == "recovered" and quote in src
+
+
+def test_ellipsis_quote_with_unrelated_pieces_still_fails():
+    from src.evidence_validator import _canonical_quote
+    src = "입찰 참가자격은 소기업 또는 소상공인으로서 확인서를 소지한 업체이어야 합니다."
+    q = "국가를 당사자로 하는 계약에 관한 법률...전혀 다른 내용의 문장입니다 여기에는 없음"
+    assert _canonical_quote(q, src)[1] == "failed"
