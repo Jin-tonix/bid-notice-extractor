@@ -34,8 +34,10 @@
 |---|---|---|
 | 관련 부분 고르기 | 판단 모델(Decisions API) | `perplexity/pplx-decider-flash-v1.3` |
 | 항목 추출 | 추출 LLM | `alibaba/qwen3-next-80b-a3b-instruct` |
-| 스캔·이미지 글자 읽기(웹) | 비전 모델 | `google/gemini-2.5-flash-lite` |
+| 스캔·이미지 글자 읽기(Vercel 웹) | 비전 모델 | `google/gemini-2.5-flash-lite` |
 | 스캔·이미지 글자 읽기(내 컴퓨터) | OCR | PaddleOCR(한국어) |
+
+스캔·이미지 글자 읽기는 실행 환경에 따라 다릅니다. 내 컴퓨터에서는 PaddleOCR(한국어)을 쓸 수 있지만, Vercel에서는 PaddleOCR을 돌릴 수 없어서 대신 비전 모델(`gemini-2.5-flash-lite`)로 글자를 읽습니다.
 
 모든 AI 호출은 Vercel AI Gateway를 거칩니다. 위 모델은 **무료 구간**에서 쓸 수 있는 것 중에서 골랐습니다.
 
