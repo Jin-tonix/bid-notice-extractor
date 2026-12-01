@@ -1,4 +1,4 @@
-# 판단 모델(Jev 또는 같은 방식의 무료 판단 모델)의 predicate(Noul) 확률로 관련 청크를 거른다.
+# 판단 모델의 predicate 확률(관련 있을 확률 0~1)로 관련 청크를 거른다.
 # Vercel AI Gateway 통합 Decisions API: POST {base}/decisions. 점수가 없으면 점수를 만들지 않는다.
 import os
 import time
@@ -17,11 +17,11 @@ MAX_INSTRUCTIONS = 2000
 MAX_RETRIES = 3
 
 
-class JevError(RuntimeError):
+class DecisionError(RuntimeError):
     pass
 
 
-class JevScores(BaseModel):
+class DecisionScores(BaseModel):
     scores: dict[str, float] = Field(default_factory=dict)
     missing: list[str] = Field(default_factory=list)
     calls: int = 0
@@ -39,17 +39,17 @@ def _prob(answer: object) -> float | None:
     return float(p)
 
 
-def score_jev(chunks: list[Chunk], notice_context: str, batch: int | None = None,
+def score_decisions(chunks: list[Chunk], notice_context: str, batch: int | None = None,
               base: str | None = None, key: str | None = None, model: str | None = None,
-              timeout: int | None = None, on_event: Callable[[dict], None] | None = None) -> JevScores:
+              timeout: int | None = None, on_event: Callable[[dict], None] | None = None) -> DecisionScores:
     base = (base or os.environ.get("DECISION_BASE_URL", DEFAULT_BASE)).rstrip("/")
-    key = key or os.environ.get("AI_GATEWAY_API_KEY") or os.environ.get("JEV_API_KEY", "")
+    key = key or os.environ.get("AI_GATEWAY_API_KEY", "")
     model = model or os.environ.get("DECISION_MODEL", DEFAULT_MODEL)
-    batch = batch or int(os.environ.get("JEV_BATCH", "20"))
+    batch = batch or int(os.environ.get("DECISION_BATCH", "20"))
     timeout = timeout or int(os.environ.get("DECISION_TIMEOUT", "90"))
     if not key:
-        raise JevError("AI_GATEWAY_API_KEY / JEV_API_KEY not set")
-    out = JevScores(model=model)
+        raise DecisionError("AI_GATEWAY_API_KEY not set")
+    out = DecisionScores(model=model)
     total_batches = -(-len(chunks) // batch)
     for i in range(0, len(chunks), batch):
         part = chunks[i:i + batch]
@@ -62,7 +62,7 @@ def score_jev(chunks: list[Chunk], notice_context: str, batch: int | None = None
                                   json={"model": model, "input": notice_context, "questions": questions},
                                   timeout=timeout)
             except requests.RequestException as e:
-                raise JevError(f"request failed: {type(e).__name__}") from e
+                raise DecisionError(f"request failed: {type(e).__name__}") from e
             out.calls += 1
             if r.status_code in (401, 402, 403) or r.status_code != 429 or attempt == MAX_RETRIES:
                 break
@@ -73,11 +73,11 @@ def score_jev(chunks: list[Chunk], notice_context: str, batch: int | None = None
             wait = wait if 0 <= wait <= 60 else 60.0
             time.sleep(max(wait, 15.0 * (attempt + 1)))
         if r.status_code != 200:
-            raise JevError(f"HTTP {r.status_code}: {r.text[:160]}")
+            raise DecisionError(f"HTTP {r.status_code}: {r.text[:160]}")
         try:
             answers = r.json().get("answers", [])
         except (ValueError, AttributeError) as e:
-            raise JevError("response is not valid JSON") from e
+            raise DecisionError("response is not valid JSON") from e
         if not isinstance(answers, list):
             answers = []
         body = r.json()
@@ -101,6 +101,6 @@ def score_jev(chunks: list[Chunk], notice_context: str, batch: int | None = None
     return out
 
 
-def select_jev(chunks: list[Chunk], scores: dict[str, float], threshold: float) -> list[Chunk]:
+def select_decisions(chunks: list[Chunk], scores: dict[str, float], threshold: float) -> list[Chunk]:
     """임계값 이상인 청크를 전부 유지한다(Top-N 없음). 점수 없는 청크는 여기서 제외한다."""
     return [c for c in chunks if scores.get(c.chunk_id, -1.0) >= threshold]
