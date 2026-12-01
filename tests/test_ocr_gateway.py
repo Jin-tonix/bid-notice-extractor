@@ -67,7 +67,6 @@ def test_service_failure_is_reported_as_unavailable_without_leaking_the_key():
 
 def test_missing_key_is_unavailable(monkeypatch):
     monkeypatch.delenv("AI_GATEWAY_API_KEY")
-    monkeypatch.delenv("JEV_API_KEY", raising=False)
     with pytest.raises(OcrUnavailable):
         ocr.recognize(PNG)
 
