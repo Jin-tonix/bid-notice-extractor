@@ -26,11 +26,11 @@
     "skipped_chunks": 0,
     "cost_usd": 0.0
    },
-   "jev_calls": 0,
+   "decision_calls": 0,
    "filter_model": "",
    "filter_tokens": 0,
    "filter_cost_usd": 0.0,
-   "jev_missing": [],
+   "decision_missing": [],
    "candidate_ids": [
     "doc_01_page_01_001",
     "doc_01_page_01_002",
@@ -119,11 +119,11 @@
     "skipped_chunks": 0,
     "cost_usd": 0.0
    },
-   "jev_calls": 1,
+   "decision_calls": 1,
    "filter_model": "perplexity/pplx-decider-flash-v1.3",
    "filter_tokens": 4788,
    "filter_cost_usd": 4.788e-05,
-   "jev_missing": [],
+   "decision_missing": [],
    "candidate_ids": [
     "doc_10_page_03_001",
     "doc_10_page_02_001",
@@ -182,11 +182,11 @@
     "skipped_chunks": 0,
     "cost_usd": 0.0
    },
-   "jev_calls": 0,
+   "decision_calls": 0,
    "filter_model": "perplexity/pplx-decider-flash-v1.3",
    "filter_tokens": 0,
    "filter_cost_usd": 0.0,
-   "jev_missing": [],
+   "decision_missing": [],
    "candidate_ids": [
     "doc_10_page_03_001",
     "doc_10_page_02_001",
@@ -244,11 +244,11 @@
     "skipped_chunks": 0,
     "cost_usd": 0.0
    },
-   "jev_calls": 0,
+   "decision_calls": 0,
    "filter_model": "perplexity/pplx-decider-flash-v1.3",
    "filter_tokens": 0,
    "filter_cost_usd": 0.0,
-   "jev_missing": [],
+   "decision_missing": [],
    "candidate_ids": [
     "doc_10_page_03_001",
     "doc_10_page_02_001",
@@ -305,11 +305,11 @@
     "skipped_chunks": 0,
     "cost_usd": 0.0
    },
-   "jev_calls": 0,
+   "decision_calls": 0,
    "filter_model": "perplexity/pplx-decider-flash-v1.3",
    "filter_tokens": 0,
    "filter_cost_usd": 0.0,
-   "jev_missing": [],
+   "decision_missing": [],
    "candidate_ids": [
     "doc_10_page_03_001",
     "doc_10_page_02_001",
@@ -366,11 +366,11 @@
     "skipped_chunks": 0,
     "cost_usd": 0.0
    },
-   "jev_calls": 0,
+   "decision_calls": 0,
    "filter_model": "perplexity/pplx-decider-flash-v1.3",
    "filter_tokens": 0,
    "filter_cost_usd": 0.0,
-   "jev_missing": [],
+   "decision_missing": [],
    "candidate_ids": [
     "doc_10_page_03_001",
     "doc_10_page_02_001",
@@ -427,11 +427,11 @@
     "skipped_chunks": 0,
     "cost_usd": 0.0
    },
-   "jev_calls": 2,
+   "decision_calls": 2,
    "filter_model": "perplexity/pplx-decider-flash-v1.3",
    "filter_tokens": 13869,
    "filter_cost_usd": 0.00013869000000000002,
-   "jev_missing": [],
+   "decision_missing": [],
    "candidate_ids": [
     "doc_01_page_01_002",
     "doc_10_page_01_001",
@@ -493,11 +493,11 @@
     "skipped_chunks": 0,
     "cost_usd": 0.0
    },
-   "jev_calls": 0,
+   "decision_calls": 0,
    "filter_model": "perplexity/pplx-decider-flash-v1.3",
    "filter_tokens": 0,
    "filter_cost_usd": 0.0,
-   "jev_missing": [],
+   "decision_missing": [],
    "candidate_ids": [
     "doc_10_page_01_001",
     "doc_10_page_02_001",
@@ -556,11 +556,11 @@
     "skipped_chunks": 0,
     "cost_usd": 0.0
    },
-   "jev_calls": 0,
+   "decision_calls": 0,
    "filter_model": "perplexity/pplx-decider-flash-v1.3",
    "filter_tokens": 0,
    "filter_cost_usd": 0.0,
-   "jev_missing": [],
+   "decision_missing": [],
    "candidate_ids": [
     "doc_10_page_01_001",
     "doc_10_page_02_001",
@@ -619,11 +619,11 @@
     "skipped_chunks": 0,
     "cost_usd": 0.0
    },
-   "jev_calls": 0,
+   "decision_calls": 0,
    "filter_model": "perplexity/pplx-decider-flash-v1.3",
    "filter_tokens": 0,
    "filter_cost_usd": 0.0,
-   "jev_missing": [],
+   "decision_missing": [],
    "candidate_ids": [
     "doc_10_page_01_001",
     "doc_10_page_02_001",
@@ -680,11 +680,11 @@
     "skipped_chunks": 0,
     "cost_usd": 0.0
    },
-   "jev_calls": 0,
+   "decision_calls": 0,
    "filter_model": "perplexity/pplx-decider-flash-v1.3",
    "filter_tokens": 0,
    "filter_cost_usd": 0.0,
-   "jev_missing": [],
+   "decision_missing": [],
    "candidate_ids": [
     "doc_10_page_01_001",
     "doc_10_page_02_001",
