@@ -39,7 +39,7 @@
 
 스캔·이미지 글자 읽기는 실행 환경에 따라 다릅니다. 내 컴퓨터에서는 PaddleOCR(한국어)을 쓸 수 있지만, Vercel에서는 PaddleOCR을 돌릴 수 없어서 대신 비전 모델(`gemini-2.5-flash-lite`)로 글자를 읽습니다.
 
-**글자 읽기 결과 정리는 We:Review(OCR-LLM)에서 가져왔습니다.** 이전 프로젝트인 We:Review([OCR-LLM](https://github.com/Jin-tonix/OCR-LLM))의 OCR 후처리 코드 중 입찰공고에 맞는 부분만 가져와 `src/ocr.py`에 적용했습니다. 영수증·쇼핑 전용 로직(가격 중복 제거, 상품명 병합, 상품 이미지 마스킹 등)은 가져오지 않았습니다.
+**글자 읽기 결과 정리는 We:Review(OCR-LLM)에서 가져왔습니다.** 이전 프로젝트인 We:Review([OCR-LLM](https://github.com/Jin-tonix/OCR-LLM))의 OCR 후처리 코드 중 입찰공고에 맞는 부분만 가져와 `src/ocr.py`에 적용했습니다. 영수증·쇼핑 전용 로직(가격 중복 제거, 상품명 병합, 상품 이미지 마스킹 등)과, 쓰지 않는 페이지 간 전역 좌표는 가져오지 않았습니다.
 
 | We:Review에서 가져온 것 | BidLens에서의 쓰임 | PaddleOCR(내 컴퓨터) | 비전 모델(Vercel) |
 |---|---|---|---|
@@ -47,7 +47,6 @@
 | 결과 해석(`extract_full_results_from_ocr`) | `parse_predict`: PaddleOCR 3.x 결과를 줄 단위로 변환 | 적용 | 해당 없음 |
 | 겹침(IoU) 중복 제거(`dedupe_by_iou`) | `dedupe_lines`: 같은 페이지에서 겹치는 같은 글자 제거 | 적용 | 적용 |
 | 줄 묶기(`sort_with_line_clustering`, DBSCAN) | `group_rows`: 높이가 비슷한 글상자를 한 줄로 묶고, 멀리 떨어진 칸(표의 열)은 `\|`로 구분. scikit-learn 없이 같은 동작을 직접 구현 | 적용 | 적용(박스를 받은 경우) |
-| 페이지 간 전역 좌표(`compute_global_xy`) | `with_global_coords` | 정의만 있고 호출하지 않음 | 정의만 있고 호출하지 않음 |
 
 비전 모델은 신뢰도 점수를 주지 않아 신뢰도 필터(0.3 미만 제거)도 PaddleOCR 경로에만 적용됩니다. 자세한 내용은 [docs/DETAILS.md](docs/DETAILS.md)의 OCR 절과 [docs/VALIDATION.md](docs/VALIDATION.md) 7절을 보세요.
 
